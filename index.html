@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ZJ-1 Sampler">
 <title>Zedjay Sampler ZJ-1</title>
 <style>
   :root {
@@ -85,9 +89,9 @@
     background-position: center;
     background-size: 420px 420px;
     background-repeat: repeat;
-    opacity: .58;
-    mix-blend-mode: overlay;
-    filter: contrast(1.18) brightness(1.04);
+    opacity: .82;
+    mix-blend-mode: hard-light;
+    filter: grayscale(1) contrast(1.55) brightness(1.12);
     border-radius: inherit;
   }
   .sampler > * { position: relative; z-index: 1; }
@@ -107,6 +111,8 @@
     margin: 0;
     border-radius: 0;
     box-sizing: border-box;
+    padding-top: max(10px, env(safe-area-inset-top));
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
   }
   .sampler.is-fullscreen { overflow-y: auto; }
   .sampler:fullscreen { overflow-y: auto; }
@@ -665,7 +671,7 @@
         <button class="lcd-btn" id="btnChoke" title="CHOKE: i pad dello stesso gruppo si interrompono a vicenda">CHOKE OFF</button>
         <button class="lcd-btn" id="btnLoopLen" title="Lunghezza loop (battute)">4B</button>
         <button class="lcd-btn" id="btnExport" title="Esporta le scene in MP3">EXP</button>
-        <button class="lcd-btn lcd-fullscreen-btn" id="btnFullscreen" title="Schermo intero" aria-label="Attiva schermo intero" aria-pressed="false">⛶</button>
+        <button class="lcd-btn lcd-fullscreen-btn" id="btnFullscreen" title="Schermo intero (per nascondere la barra del browser su iPhone, aggiungi alla schermata Home)" aria-label="Attiva schermo intero" aria-pressed="false">⛶</button>
         <span id="lcdBpm">92</span>
       </div>
     </div>
