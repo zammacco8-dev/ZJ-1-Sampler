@@ -215,7 +215,7 @@
     max-width: 100%;
   }
 
-  /* LCD Verde Reticolato ad Altezza Fissa (82px) */
+  /* LCD Reticolato ad Altezza Fissa (82px) */
   .lcd {
     height: 82px;
     min-height: 82px;
@@ -527,7 +527,7 @@
     box-shadow: 0 0 8px var(--led-on);
   }
 
-  /* Sezione Centrale: Colonna VOL+START/END | 12 Pad (4x3) | Colonna BPM + Trasporto */
+  /* Sezione Centrale: Colonna VOL+SWING+START/END | 12 Pad (4x3) | Colonna BPM + Trasporto */
   .main-deck {
     flex: 1;
     display: grid;
@@ -540,34 +540,47 @@
   .left-col, .right-col {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 5px;
     min-height: 0;
     min-width: 0;
   }
 
   .vol-box {
-    flex: 1;
+    flex: 1 1 auto;
     background: var(--panel);
     border: 1px solid #25272d;
     border-radius: 8px;
-    padding: 5px 2px;
+    padding: 4px 2px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
-    min-height: 0;
+    min-height: 44px;
+  }
+
+  .swing-knob-box {
+    flex: 0 0 auto;
+    background: var(--panel);
+    border: 1px solid #25272d;
+    border-radius: 8px;
+    padding: 4px 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
   }
 
   .trim-knobs-box {
+    flex: 0 0 auto;
     background: var(--panel);
     border: 1px solid #25272d;
     border-radius: 8px;
-    padding: 5px 2px;
+    padding: 4px 2px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
-    gap: 6px;
+    gap: 5px;
   }
 
   .bpm-box {
@@ -659,7 +672,7 @@
     position: relative;
     width: 8px;
     flex: 1;
-    margin: 6px 0;
+    margin: 4px 0;
     background: #090a0c;
     border-radius: 4px;
     border: 1px solid #2b2e36;
@@ -726,6 +739,16 @@
     transform: translateY(1px);
   }
 
+  .pad.muted {
+    opacity: 0.45;
+    border-style: dashed;
+  }
+
+  .pad.soloed {
+    border-color: var(--lcd-fg);
+    box-shadow: 0 0 10px var(--lcd-glow);
+  }
+
   .pad-num {
     font-size: 10px;
     color: var(--muted);
@@ -758,10 +781,6 @@
   .export-progress { min-height:14px; margin-top:9px; text-align:center; font-size:9px; color:var(--lcd-fg); }
   @media (max-height:700px) { .sampler { gap:5px; padding:7px 9px; } .top-knobs-row,.pad-knobs-row { padding:4px 3px; } .lcd { height:76px; min-height:76px; max-height:76px; } .lcd-center { height:12px; min-height:12px; max-height:12px; } .lcd-wave { height:12px; } .pads-grid { gap:5px; } }
   @media (max-width:385px) { .sampler { padding:7px 7px; gap:6px; } .main-deck { grid-template-columns:38px minmax(0,1fr) 38px; gap:6px; } .pads-grid { gap:5px; } .pad { padding:4px; } .pad-name { font-size:8px; } .lcd-row { font-size:7.5px; } .lcd-controls .lcd-btn { font-size:6px; padding:0.5px 1.5px; } .scene-btn, .bank-btn { min-width:12px; padding:0.5px 2px; font-size:6px; } }
-
-  #fileInput {
-    display: none;
-  }
 
   /* Schermata d'ingresso: il primo tocco avvia esplicitamente Web Audio su iPhone. */
   #zjStartScreen {
@@ -824,7 +843,7 @@
     </div>
   </div>
 
-  <!-- Schermo Verde Reticolato ad Altezza Fissa con Waveform + Pulsanti Digitali -->
+  <!-- Schermo Reticolato ad Altezza Fissa con Waveform + Pulsanti Digitali -->
   <div class="lcd" id="lcdScreen">
     <div class="lcd-row">
       <span id="lcdPad">PAD 01 [KICK]</span>
@@ -857,7 +876,7 @@
       </div>
     </div>
     <div class="lcd-center">
-      <div class="lcd-main" id="lcdMain">READY - HOLD PAD 5S TO LOAD</div>
+      <div class="lcd-main" id="lcdMain">READY - HOLD 3S &amp; SWIPE L/R MUTE/SOLO</div>
       <canvas class="lcd-wave" id="waveCanvas"></canvas>
     </div>
     <div class="lcd-meter-wrap" id="masterMeterWrap" title="Master Output Meter (clicca per reset CLIP)">
@@ -925,7 +944,7 @@
     </button>
   </div>
 
-  <!-- Deck Principale: VOL+START/END (sx) | 12 Pad (4x3) | BPM + 4 Pulsanti Trasporto (dx) -->
+  <!-- Deck Principale: VOL+SWING+START/END (sx) | 12 Pad (4x3) | BPM + 4 Pulsanti Trasporto (dx) -->
   <div class="main-deck">
     <div class="left-col">
       <div class="vol-box locked" id="volCol">
@@ -934,6 +953,13 @@
           <div class="fader-thumb" id="volThumb"></div>
         </div>
         <span class="fader-label" id="volVal">80%</span>
+      </div>
+
+      <div class="swing-knob-box">
+        <div class="knob-unit">
+          <div class="knob mini" data-knob="swing" data-val="0.0"></div>
+          <span class="knob-label">SWING</span>
+        </div>
       </div>
 
       <div class="trim-knobs-box">
@@ -1003,8 +1029,6 @@
   </div>
 </div>
 
-<input type="file" id="fileInput" accept="audio/*,.aif,.aiff,.AIF,.AIFF">
-
 <script>
 /* ==========================================================
    ZEDJAY SAMPLER ZJ-1 — CONFIGURAZIONE RAPIDA
@@ -1047,6 +1071,8 @@ const SAMPLER_CONFIG = {
     sustain: 1.0,
     start: 0.0,
     end: 1.0,
+    muted: false,
+    solo: false,
     activeVoice: null,
     chokeGroup: 0
   }));
@@ -1055,11 +1081,11 @@ const SAMPLER_CONFIG = {
 
   const state = {
     bpm: 92,
+    swing: 0.0,
     activeBank: 0,
     selectedPad: 0,
     heldPad: null,
-    loadTargetPad: null,
-    loadTargetBank: 0,
+    holdGesture: null,
     loadRaf: null,
     loadStart: 0,
     activeFxFocus: 'eq',
@@ -1105,7 +1131,7 @@ const SAMPLER_CONFIG = {
     pads: banks[0]
   };
 
-  let masterGain, masterFilterNode, eqLow, eqMid, eqHigh, compressor, gaterGain, convolver, revGain, delayNode, delayFeedback, dlyGain, masterAnalyser;
+  let masterGain, masterFilterNode, eqLow, eqMid, eqHigh, compressor, gaterGain, vinylDelayNode, vinylGain, convolver, revGain, delayNode, delayFeedback, dlyGain, masterAnalyser;
   let gaterInterval = null;
   let meterRafId = null;
   let meterPeakVal = 0;
@@ -1214,7 +1240,6 @@ const SAMPLER_CONFIG = {
   });
 
   const startScreen = document.getElementById('zjStartScreen');
-  const startButton = document.getElementById('zjStartButton');
   const startHint = document.getElementById('zjStartHint');
   let samplerStarted = false;
   const enterSampler = () => {
@@ -1303,6 +1328,11 @@ const SAMPLER_CONFIG = {
     masterFilterNode.Q.value = 1.1;
     masterFilterNode.frequency.value = 120 * Math.pow(160, state.masterFilter);
 
+    vinylDelayNode = ctx.createDelay(1.0);
+    vinylDelayNode.delayTime.value = 0.002;
+    vinylGain = ctx.createGain();
+    vinylGain.gain.value = 1.0;
+
     masterGain = ctx.createGain();
     masterGain.gain.value = state.masterVol;
 
@@ -1324,7 +1354,9 @@ const SAMPLER_CONFIG = {
     delayNode.connect(dlyGain);
     dlyGain.connect(masterFilterNode);
 
-    masterFilterNode.connect(masterGain);
+    masterFilterNode.connect(vinylDelayNode);
+    vinylDelayNode.connect(vinylGain);
+    vinylGain.connect(masterGain);
     masterGain.connect(masterAnalyser);
     masterGain.connect(ctx.destination);
     updateMasterDsp();
@@ -1453,19 +1485,22 @@ const SAMPLER_CONFIG = {
       g.clearRect(0, 0, w, h);
 
       const rootStyle = getComputedStyle(document.documentElement);
-      const waveColor = rootStyle.getPropertyValue('--lcd-wave').trim() || '#5cff5c';
-      const brightColor = rootStyle.getPropertyValue('--lcd-wave-bright').trim() || '#baffba';
-      const fgColor = rootStyle.getPropertyValue('--lcd-fg').trim() || '#5cff5c';
+      const waveColor = rootStyle.getPropertyValue('--lcd-wave').trim() || rootStyle.getPropertyValue('--lcd-fg').trim() || '#5cff5c';
+      const brightColor = rootStyle.getPropertyValue('--lcd-wave-bright').trim() || waveColor;
+      const fgColor = rootStyle.getPropertyValue('--lcd-fg').trim() || waveColor;
       const startX = Math.max(1, Math.min(w - 1, Math.round((p.start ?? 0) * (w - 2)) + 1));
       const endX = Math.max(1, Math.min(w - 1, Math.round((p.end ?? 1) * (w - 2)) + 1));
       const left = Math.min(startX, endX), right = Math.max(startX, endX);
       const midY = h / 2;
 
-      g.fillStyle = 'rgba(92,255,92,0.10)';
+      g.fillStyle = fgColor;
+      g.globalAlpha = 0.12;
       g.fillRect(left, 0, Math.max(1, right - left), h);
-      g.strokeStyle = 'rgba(92,255,92,0.30)';
+      g.globalAlpha = 0.32;
+      g.strokeStyle = fgColor;
       g.lineWidth = Math.max(1, dpr);
       g.beginPath(); g.moveTo(0, midY); g.lineTo(w, midY); g.stroke();
+      g.globalAlpha = 1;
 
       if (p.buffer && p.buffer.length) {
         const channels = Array.from({length:p.buffer.numberOfChannels}, (_,i)=>p.buffer.getChannelData(i));
@@ -1487,8 +1522,10 @@ const SAMPLER_CONFIG = {
           g.fillRect(x, yTop, Math.max(1, dpr), barH);
         }
       } else {
-        g.strokeStyle = 'rgba(92,255,92,0.45)';
+        g.strokeStyle = fgColor;
+        g.globalAlpha = 0.45;
         g.beginPath(); g.moveTo(0, midY); g.lineTo(w, midY); g.stroke();
+        g.globalAlpha = 1;
       }
 
       g.strokeStyle = brightColor;
@@ -1566,9 +1603,14 @@ const SAMPLER_CONFIG = {
     }
   }
 
-  async function decodeSampleFile(file) {
-    const bytes = await file.arrayBuffer();
-    return decodeAudioBytes(bytes, file.name);
+  function hasAnySoloPad() {
+    return state.banks.some(bank => bank.some(p => Boolean(p.solo)));
+  }
+
+  function isPadAudible(pad) {
+    if (!pad || !pad.buffer || pad.muted) return false;
+    if (hasAnySoloPad()) return Boolean(pad.solo);
+    return true;
   }
 
   function renderBankPadsUI() {
@@ -1576,6 +1618,8 @@ const SAMPLER_CONFIG = {
       const p = state.pads[idx];
       const nameEl = el.querySelector('.pad-name');
       if (nameEl) nameEl.textContent = p.name;
+      el.classList.toggle('muted', Boolean(p.muted));
+      el.classList.toggle('soloed', Boolean(p.solo));
     });
     const loadedCount = state.pads.filter(p => Boolean(p.buffer)).length;
     document.getElementById('sceneStatus').textContent = `${'ABCD'[state.activeScene]}·B${state.activeBank + 1} ${loadedCount}/12`;
@@ -1683,6 +1727,35 @@ const SAMPLER_CONFIG = {
     osc.stop(now + 0.05);
   }
 
+  function applyMasterVinylBrake(active) {
+    if (!ctx || !masterFilterNode || !vinylDelayNode || !vinylGain) return;
+    const now = ctx.currentTime;
+    const baseFilterFreq = 120 * Math.pow(160, state.masterFilter);
+    const brakeRate = 0.08 + state.fx.vinyl.p1 * 0.45;
+    if (active) {
+      masterFilterNode.frequency.setTargetAtTime(Math.max(90, baseFilterFreq * 0.22), now, brakeRate * 0.5);
+      vinylDelayNode.delayTime.setTargetAtTime(0.045, now, brakeRate);
+      vinylGain.gain.setTargetAtTime(0.72, now, brakeRate * 0.6);
+    } else {
+      masterFilterNode.frequency.setTargetAtTime(baseFilterFreq, now, 0.08);
+      vinylDelayNode.delayTime.setTargetAtTime(0.002, now, 0.08);
+      vinylGain.gain.setTargetAtTime(1.0, now, 0.08);
+    }
+    state.banks.forEach((bank) => {
+      bank.forEach((pad) => {
+        if (pad.activeVoice) {
+          const st = (pad.pitch - 0.5) * 24;
+          const normalRate = Math.pow(2, st / 12);
+          if (active) {
+            pad.activeVoice.src.playbackRate.setTargetAtTime(Math.max(0.12, normalRate * 0.2), now, brakeRate);
+          } else {
+            pad.activeVoice.src.playbackRate.setTargetAtTime(normalRate, now, 0.08);
+          }
+        }
+      });
+    });
+  }
+
   function updateMasterDsp() {
     if (!ctx) return;
     const eq = state.fx.eq;
@@ -1701,7 +1774,9 @@ const SAMPLER_CONFIG = {
       masterGain.gain.value = state.masterVol;
     }
 
-    masterFilterNode.frequency.setTargetAtTime(120 * Math.pow(160, state.masterFilter), ctx.currentTime, 0.01);
+    const baseFreq = 120 * Math.pow(160, state.masterFilter);
+    const targetFreq = state.fx.vinyl.active ? Math.max(90, baseFreq * 0.22) : baseFreq;
+    masterFilterNode.frequency.setTargetAtTime(targetFreq, ctx.currentTime, 0.015);
     revGain.gain.value = state.revSend;
     dlyGain.gain.value = state.dlySend;
     delayNode.delayTime.value = (60 / state.bpm) * 0.75;
@@ -1709,19 +1784,32 @@ const SAMPLER_CONFIG = {
 
   function startGater() {
     if (gaterInterval) clearInterval(gaterInterval);
-    const rateHz = 4 + state.fx.gater.p1 * 14;
+    const rateHz = 2 + state.fx.gater.p1 * 14;
     let open = true;
     gaterInterval = setInterval(() => {
-      if (!state.fx.gater.active || !ctx) {
-        if (ctx) gaterGain.gain.setTargetAtTime(1.0, ctx.currentTime, 0.01);
+      if (!state.fx.gater.active || !ctx || !gaterGain) {
+        if (ctx && gaterGain) gaterGain.gain.setTargetAtTime(1.0, ctx.currentTime, 0.01);
         clearInterval(gaterInterval);
         gaterInterval = null;
         return;
       }
       open = !open;
-      const floor = 1.0 - state.fx.gater.p2;
+      const depth = Math.max(0.02, Math.min(0.98, state.fx.gater.p2 || 0.75));
+      const floor = 1.0 - depth;
       gaterGain.gain.setTargetAtTime(open ? 1.0 : floor, ctx.currentTime, 0.008);
     }, 1000 / (rateHz * 2));
+  }
+
+  function getSwungBeatOffset(beatOffset, swingAmount) {
+    if (!swingAmount || swingAmount <= 0) return beatOffset;
+    const sixteenth = 0.25;
+    const stepIndex = Math.floor(beatOffset / sixteenth);
+    const frac = (beatOffset / sixteenth) - stepIndex;
+    // Maschine-style swing: delays odd 16th steps (off-beats) up to ~38% of a 16th note
+    if ((stepIndex % 2) === 1 && frac < 0.5) {
+      return beatOffset + swingAmount * 0.38 * sixteenth;
+    }
+    return beatOffset;
   }
 
   function triggerPad(idx, fromSeq = false, bankIdx = state.activeBank) {
@@ -1736,6 +1824,8 @@ const SAMPLER_CONFIG = {
       state.seq.rawEvents.push({ padIdx: idx, bankIdx, beatOffset: beatPos });
       applyQuantization();
     }
+
+    if (!isPadAudible(p)) return;
 
     if (p.chokeGroup > 0) {
       targetBank.forEach((other, otherIdx) => {
@@ -1753,7 +1843,7 @@ const SAMPLER_CONFIG = {
     src.buffer = p.buffer;
     const semitones = (p.pitch - 0.5) * 24;
     const baseRate = Math.pow(2, semitones / 12);
-    src.playbackRate.value = state.fx.vinyl.active ? baseRate * 0.55 : baseRate;
+    src.playbackRate.value = state.fx.vinyl.active ? Math.max(0.12, baseRate * 0.25) : baseRate;
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
@@ -1899,8 +1989,9 @@ const SAMPLER_CONFIG = {
 
       if (state.seq.playing) {
         state.seq.events.forEach((ev, idx) => {
-          if (ev.beatOffset < maxBeats && !state.seq.triggeredInCycle.has(idx)) {
-            if (posInLoop >= ev.beatOffset && posInLoop - ev.beatOffset < 0.25) {
+          const swungBeat = getSwungBeatOffset(ev.beatOffset, state.swing) % maxBeats;
+          if (swungBeat < maxBeats && !state.seq.triggeredInCycle.has(idx)) {
+            if (posInLoop >= swungBeat && posInLoop - swungBeat < 0.25) {
               state.seq.triggeredInCycle.add(idx);
               triggerPad(ev.padIdx, true, ev.bankIdx ?? 0);
             }
@@ -2129,22 +2220,52 @@ const SAMPLER_CONFIG = {
       showWaveform(idx);
 
       cancelLoadTimer();
-      state.loadTargetPad = idx;
-      state.loadTargetBank = state.activeBank;
-      state.loadStart = performance.now();
+      const startX = e.clientX;
+      const startTime = performance.now();
+      state.holdGesture = {
+        padIdx: idx,
+        bankIdx: state.activeBank,
+        startX,
+        startTime,
+        ready3s: false,
+        decided: false
+      };
       const fill = document.getElementById('lcdLoadFill');
       const tick = (now) => {
-        if (state.heldPad !== idx) return;
-        const pct = Math.min(100, ((now - state.loadStart) / 5000) * 100);
+        if (state.heldPad !== idx || !state.holdGesture) return;
+        const pct = Math.min(100, ((now - startTime) / 3000) * 100);
         fill.style.width = `${pct}%`;
-        if (pct >= 100) {
-          cancelLoadTimer();
-          document.getElementById('fileInput').click();
-          return;
+        if (pct >= 100 && !state.holdGesture.ready3s) {
+          state.holdGesture.ready3s = true;
+          setLcd(`PAD ${String(idx + 1).padStart(2, '0')}: SWIPE L=MUTE / R=SOLO`, idx, state.holdGesture.bankIdx);
         }
         state.loadRaf = requestAnimationFrame(tick);
       };
       state.loadRaf = requestAnimationFrame(tick);
+    });
+
+    div.addEventListener('pointermove', (e) => {
+      if (!div.hasPointerCapture(e.pointerId) || !state.holdGesture || state.holdGesture.padIdx !== idx) return;
+      const g = state.holdGesture;
+      const elapsed = performance.now() - g.startTime;
+      const dx = e.clientX - g.startX;
+      if ((elapsed >= 3000 || g.ready3s) && !g.decided && Math.abs(dx) >= 22) {
+        g.decided = true;
+        const targetPad = state.banks[g.bankIdx][idx];
+        if (dx < 0) {
+          targetPad.muted = !targetPad.muted;
+          if (targetPad.muted && targetPad.activeVoice) {
+            try { targetPad.activeVoice.src.stop(); } catch (_) {}
+            targetPad.activeVoice = null;
+          }
+          renderBankPadsUI();
+          setLcd(`PAD ${String(idx + 1).padStart(2, '0')} MUTE: ${targetPad.muted ? 'ON' : 'OFF'}`, idx, g.bankIdx);
+        } else {
+          targetPad.solo = !targetPad.solo;
+          renderBankPadsUI();
+          setLcd(`PAD ${String(idx + 1).padStart(2, '0')} SOLO: ${targetPad.solo ? 'ON' : 'OFF'}`, idx, g.bankIdx);
+        }
+      }
     });
 
     const release = () => {
@@ -2164,35 +2285,9 @@ const SAMPLER_CONFIG = {
   function cancelLoadTimer() {
     if (state.loadRaf) cancelAnimationFrame(state.loadRaf);
     state.loadRaf = null;
+    state.holdGesture = null;
     document.getElementById('lcdLoadFill').style.width = '0%';
   }
-
-  document.getElementById('fileInput').addEventListener('change', async (e) => {
-    const file = e.target.files[0];
-    const target = state.loadTargetPad ?? state.selectedPad;
-    const targetBankIdx = state.loadTargetBank ?? state.activeBank;
-    if (!file) return;
-    ensureAudio();
-    try {
-      const audioBuf = await decodeSampleFile(file);
-      const cleanName = file.name.replace(/\.[^/.]+$/, '').toUpperCase().slice(0, 10);
-      const targetPad = state.banks[targetBankIdx][target];
-      targetPad.buffer = audioBuf;
-      targetPad.name = cleanName;
-      targetPad.start = 0.0;
-      targetPad.end = 1.0;
-      if (state.activeBank === targetBankIdx) {
-        if (state.selectedPad === target) syncPadControls(target);
-        renderBankPadsUI();
-        showWaveform(target);
-      } else {
-        setLcd(`LOADED B${targetBankIdx + 1} P${target + 1}: ${cleanName}`, target, targetBankIdx);
-      }
-    } catch (_) {
-      setLcd('ERR: FORMAT NOT SUPPORTED', target, targetBankIdx);
-    }
-    e.target.value = '';
-  });
 
   function setKnobVisual(name, val) {
     const el = document.querySelector(`.knob[data-knob="${name}"]`);
@@ -2234,6 +2329,10 @@ const SAMPLER_CONFIG = {
     if (name === 'dly') { state.dlySend = val; updateMasterDsp(); setLcd(`DELAY: ${Math.round(val * 100)}%`); }
     if (name === 'master') { state.masterVol = val; updateMasterDsp(); setLcd(`MASTER: ${Math.round(val * 100)}%`); }
 
+    if (name === 'swing') {
+      state.swing = val;
+      setLcd(`SWING: ${Math.round(val * 100)}%`);
+    }
     if (name === 'pitch') {
       p.pitch = val;
       const st = Math.round((val - 0.5) * 24);
@@ -2293,15 +2392,10 @@ const SAMPLER_CONFIG = {
         btn.classList.add('active');
         if (key === 'gater') startGater();
         if (key === 'vinyl') {
-          state.banks.forEach((bank) => {
-            bank.forEach((pad) => {
-              if (pad.activeVoice && ctx) {
-                pad.activeVoice.src.playbackRate.setTargetAtTime(0.15, ctx.currentTime, 0.12 + state.fx.vinyl.p1 * 0.4);
-              }
-            });
-          });
+          updateMasterDsp();
+          applyMasterVinylBrake(true);
         }
-        setLcd(`${key.toUpperCase()} ACTIVE`);
+        setLcd(`${key.toUpperCase()} MASTER ACTIVE`);
       }
     });
 
@@ -2310,17 +2404,14 @@ const SAMPLER_CONFIG = {
         if (!state.fx[key].active) return;
         state.fx[key].active = false;
         btn.classList.remove('active');
-        if (key === 'vinyl') {
-          state.banks.forEach((bank) => {
-            bank.forEach((pad) => {
-              if (pad.activeVoice && ctx) {
-                const st = (pad.pitch - 0.5) * 24;
-                pad.activeVoice.src.playbackRate.setTargetAtTime(Math.pow(2, st / 12), ctx.currentTime, 0.08);
-              }
-            });
-          });
+        if (key === 'gater' && ctx && gaterGain) {
+          gaterGain.gain.setTargetAtTime(1.0, ctx.currentTime, 0.01);
         }
-        setLcd(`${key.toUpperCase()} OFF`);
+        if (key === 'vinyl') {
+          updateMasterDsp();
+          applyMasterVinylBrake(false);
+        }
+        setLcd(`${key.toUpperCase()} MASTER OFF`);
       };
       btn.addEventListener('pointerup', off);
       btn.addEventListener('pointercancel', off);
@@ -2378,10 +2469,10 @@ const SAMPLER_CONFIG = {
     sourceEvents.forEach(ev => {
       const bank = state.banks[ev.bankIdx ?? 0] || state.pads;
       const pad = bank[ev.padIdx];
-      if (!pad || !pad.buffer) return;
+      if (!pad || !pad.buffer || !isPadAudible(pad)) return;
       const repeats = Math.max(1, Math.ceil(maxBeats / recordedBeats));
       for (let rep = 0; rep < repeats; rep++) {
-        const beat = ev.beatOffset + rep * recordedBeats;
+        const beat = getSwungBeatOffset(ev.beatOffset, state.swing) + rep * recordedBeats;
         if (beat >= maxBeats) continue;
         const at = beat * 60 / bpm;
         const source = offline.createBufferSource();
@@ -2556,6 +2647,7 @@ const SAMPLER_CONFIG = {
   setSamplerFullscreenState(true);
 
   syncFxKnobs('eq');
+  setKnobVisual('swing', state.swing);
   selectBank(0);
   loadScene(0);
   syncQuantButton();
