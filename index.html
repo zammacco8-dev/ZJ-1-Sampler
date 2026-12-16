@@ -1020,13 +1020,14 @@
 
   .mx-mini-btn.on {
     color: var(--text);
+    background: #26352d;
     border-color: var(--lcd-fg);
   }
 
+  /* Selection chooses which effect is being edited; it must not imply ON. */
   .mx-mini-btn.selected {
-    background: #2b221c;
-    border-color: var(--accent);
-    color: var(--accent);
+    outline: 1px solid var(--accent);
+    outline-offset: 1px;
   }
 
   .mixer-master-panel {
