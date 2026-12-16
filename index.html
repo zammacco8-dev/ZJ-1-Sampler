@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>zedjay sampler ZJ-1</title>
+<title>Zedjay Sampler ZJ-1</title>
 <style>
   :root {
     --bg: #000000;
@@ -787,10 +787,10 @@ const SAMPLER_CONFIG = {
   brand: 'ZEDJAY',
   model: 'SAMPLER ZJ-1',
   engine: '8-BIT DSP ENGINE',
-  screenColor: 'blue', // <-- scrivi green, blue, cyan, amber, red oppure white
+  screenColor: 'green', // <-- scrivi green, blue, cyan, amber, red oppure white
   defaultPadNames: [
-    'A', 'B', 'C', 'D', 'E', 'F',
-    'G', 'H', 'I', 'L', 'M', 'N'
+    'KICK 88', 'SNARE SP', 'CH HAT', 'OH HAT', 'SUB BASS', 'STAB 1',
+    'RHODES', 'HORN HIT', 'SCRATCH', 'VOX YEAH', 'RIMSHOT', 'CRASH 8B'
   ],
   sampleFolder: 'sample/', // cartella nella root del repository
   sampleBaseName: 'sample', // sample01.mp3 / sample01.wav ... sample12
@@ -897,17 +897,37 @@ const SAMPLER_CONFIG = {
   applyScreenTheme(SAMPLER_CONFIG.screenColor);
 
   function ensureAudio() {
+    if (!AudioCtx) return null;
     if (!ctx) {
+      // Su iOS il contesto va creato durante un gesto reale dell'utente,
+      // non al caricamento della pagina (altrimenti può restare muto).
       ctx = new AudioCtx();
       setupMasterChain();
       generateSynthBuffers();
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state !== 'running') {
+      try {
+        const resumePromise = ctx.resume();
+        if (resumePromise && typeof resumePromise.catch === 'function') {
+          resumePromise.catch(() => {});
+        }
+      } catch (_) {}
+    }
     if (!state.samplesLoading) {
       state.samplesLoading = true;
       preloadFactorySamples().finally(() => { state.samplesLoading = false; });
     }
+    return ctx;
   }
+
+  // Primo tocco in qualsiasi punto dell'interfaccia: sblocca Web Audio
+  // nel contesto del gesto utente richiesto da Safari/Chrome su iPhone.
+  document.addEventListener('pointerdown', () => {
+    ensureAudio();
+  }, { capture: true, passive: true });
+
+  // Se iOS sospende l'audio passando in background, il tocco successivo
+  // lo riattiva tramite ensureAudio().
 
   function setupMasterChain() {
     eqLow = ctx.createBiquadFilter();
@@ -2045,8 +2065,7 @@ const SAMPLER_CONFIG = {
   syncQuantButton();
   syncChokeButton();
   window.addEventListener('resize', () => showWaveform(state.selectedPad));
-  // Precaricamento dei 12 file: AudioContext resta sospeso finché l'utente non interagisce.
-  try { ensureAudio(); } catch (_) { /* browser senza Web Audio */ }
+  // AudioContext viene creato al primo gesto utente (necessario su iOS).
   updateFaderVisual('bpm', (state.bpm - 60) / 120);
 })();
 </script>
