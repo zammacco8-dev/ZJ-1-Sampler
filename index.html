@@ -1551,15 +1551,9 @@
   </div>
 
   <div class="fx-row">
-    <button class="fx-btn" data-fx="stutter" data-mode="momentary">
+    <button class="fx-btn" data-fx="stutter" data-mode="momentary" title="Beat Repeat MASTER: tieni premuto 5s, poi scorri a destra/sinistra per cambiare il loop">
       <span class="led"></span>
       <span>STUTTER</span>
-      <select class="stutter-rate" id="stutterRate" aria-label="Divisione stutter">
-        <option value="0.5">1/2</option><option value="0.25">1/4</option>
-        <option value="1" selected>1</option><option value="2">2</option>
-        <option value="4">4</option><option value="8">8</option>
-        <option value="16">16</option><option value="32">32</option>
-      </select>
     </button>
     <button class="fx-btn" data-fx="vinyl" data-mode="momentary">
       <span class="led"></span>
@@ -1583,8 +1577,8 @@
 
       <div class="swing-knob-box">
         <div class="knob-unit">
-          <div class="knob mini" data-knob="swing" data-val="0.0"></div>
-          <span class="knob-label">SWING</span>
+          <div class="knob mini" data-knob="swing" data-val="0.5"></div>
+          <span class="knob-label">PAN</span>
         </div>
       </div>
 
@@ -1830,6 +1824,11 @@ const SAMPLER_CONFIG = {
   let mLimDry, mLimWet, mLimShaper;
   let gaterGain, vinylDelayNode, vinylFilterNode, vinylGain, convolver, revGain, padDelayNode, padDelayFb, masterAnalyser;
   let stutterTimer = null;
+  let stutterNode = null, stutterRingL = null, stutterRingR = null;
+  let stutterWrite = 0, stutterRead = 0, stutterLength = 0, stutterLoopStart = 0, stutterLoopEnd = 0;
+  let stutterAdjustTimer = null, stutterAdjustMode = false, stutterPointerX = 0;
+  const STUTTER_LOOP_BEATS = [0.25, 0.5, 1, 2, 4, 8, 16, 32];
+  let stutterLoopIndex = 2;
   let meterRafId = null;
   let meterPeakVal = 0;
   let meterPeakHoldUntil = 0;
@@ -2186,6 +2185,38 @@ const SAMPLER_CONFIG = {
     vinylGain = ctx.createGain();
     vinylGain.gain.value = 1.0;
 
+    // Beat-repeat sul bus stereo MASTER: cattura il mix completo e ripete l'ultimo loop.
+    const ringSize = Math.ceil(ctx.sampleRate * 64);
+    stutterRingL = new Float32Array(ringSize);
+    stutterRingR = new Float32Array(ringSize);
+    stutterWrite = 0;
+    stutterNode = ctx.createScriptProcessor(1024, 2, 2);
+    stutterNode.onaudioprocess = (event) => {
+      const input = event.inputBuffer;
+      const output = event.outputBuffer;
+      const inL = input.numberOfChannels > 0 ? input.getChannelData(0) : null;
+      const inR = input.numberOfChannels > 1 ? input.getChannelData(1) : inL;
+      const outL = output.getChannelData(0);
+      const outR = output.numberOfChannels > 1 ? output.getChannelData(1) : outL;
+      for (let i = 0; i < outL.length; i++) {
+        const l = inL ? inL[i] : 0;
+        const r = inR ? inR[i] : l;
+        stutterRingL[stutterWrite] = l;
+        stutterRingR[stutterWrite] = r;
+        stutterWrite = (stutterWrite + 1) % ringSize;
+        if (state.fx.stutter.active && stutterLength > 0) {
+          outL[i] = stutterRingL[stutterRead];
+          outR[i] = stutterRingR[stutterRead];
+          stutterRead = (stutterRead + 1) % ringSize;
+          if (stutterRead >= ringSize) stutterRead = 0;
+          if (stutterRead === stutterLoopEnd) stutterRead = stutterLoopStart;
+        } else {
+          outL[i] = l;
+          outR[i] = r;
+        }
+      }
+    };
+    stutterNode.connect(ctx.destination);
     masterGain = ctx.createGain();
     masterGain.gain.value = state.masterVol;
 
@@ -2214,7 +2245,9 @@ const SAMPLER_CONFIG = {
     limSum.connect(vinylDelayNode);
     vinylDelayNode.connect(vinylFilterNode);
     vinylFilterNode.connect(vinylGain);
-    vinylGain.connect(masterGain);
+    vinylGain.connect(stutterNode);
+    stutterNode.disconnect();
+    stutterNode.connect(masterGain);
     masterGain.connect(masterAnalyser);
     masterGain.connect(masterSplitter);
     masterSplitter.connect(masterAnalyserL, 0);
@@ -2777,26 +2810,33 @@ const SAMPLER_CONFIG = {
     refreshActiveVoicesGain();
   }
 
-  function startStutter() {
-    if (stutterTimer) clearInterval(stutterTimer);
-    const rate = Number(document.getElementById('stutterRate')?.value || 1);
-    const intervalMs = Math.max(12, (60000 / state.bpm) * rate);
-    const repeat = () => {
-      if (!state.fx.stutter.active) return;
-      triggerPad(state.selectedPad, true, state.activeBank);
-    };
-    repeat();
-    stutterTimer = setInterval(repeat, intervalMs);
+  function updateStutterLoop(index, announce = true) {
+    stutterLoopIndex = Math.max(0, Math.min(STUTTER_LOOP_BEATS.length - 1, index));
+    const beats = STUTTER_LOOP_BEATS[stutterLoopIndex];
+    const seconds = (60 / state.bpm) * beats;
+    stutterLength = Math.max(128, Math.min(stutterRingL ? stutterRingL.length - 1 : 128, Math.round((ctx?.sampleRate || 44100) * seconds)));
+    stutterLoopEnd = stutterWrite;
+    stutterLoopStart = (stutterLoopEnd - stutterLength + (stutterRingL?.length || 1)) % (stutterRingL?.length || 1);
+    stutterRead = stutterLoopStart;
+    const label = beats < 1 ? (beats === 0.25 ? '1/4' : '1/2') : String(beats);
+    if (announce) setLcd(`STUTTER LOOP ${label} BEAT`);
   }
 
+  function startStutter() {
+    if (!ctx || !stutterRingL) return;
+    updateStutterLoop(stutterLoopIndex, false);
+    setLcd(`MASTER STUTTER ${STUTTER_LOOP_BEATS[stutterLoopIndex]} BEAT`);
+  }
+
+  function stopStutter() {
+    stutterAdjustMode = false;
+    if (stutterAdjustTimer) { clearTimeout(stutterAdjustTimer); stutterAdjustTimer = null; }
+    if (state.fx.stutter.active) state.fx.stutter.active = false;
+    stutterLength = 0;
+  }
+
+  // Swing rimosso: la manopola precedentemente dedicata allo swing ora controlla il PAN.
   function getSwungBeatOffset(beatOffset, swingAmount) {
-    if (!swingAmount || swingAmount <= 0) return beatOffset;
-    const sixteenth = 0.25;
-    const stepIndex = Math.floor(beatOffset / sixteenth);
-    const frac = (beatOffset / sixteenth) - stepIndex;
-    if ((stepIndex % 2) === 1 && frac < 0.5) {
-      return beatOffset + swingAmount * 0.38 * sixteenth;
-    }
     return beatOffset;
   }
 
@@ -3914,15 +3954,6 @@ const SAMPLER_CONFIG = {
   document.getElementById('infoClose').addEventListener('click', closeInfo);
   infoOverlay.addEventListener('click', (e) => { if (e.target === infoOverlay) closeInfo(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeInfo(); });
-  document.getElementById('stutterRate').addEventListener('pointerdown', (e) => e.stopPropagation());
-  document.getElementById('stutterRate').addEventListener('click', (e) => e.stopPropagation());
-  document.getElementById('stutterRate').addEventListener('pointerdown', (e) => e.stopPropagation());
-  document.getElementById('stutterRate').addEventListener('click', (e) => e.stopPropagation());
-  document.getElementById('stutterRate').addEventListener('change', () => {
-    if (state.fx.stutter.active) startStutter();
-    setLcd(`STUTTER RATE: ${document.getElementById('stutterRate').selectedOptions[0].textContent}`);
-  });
-
   const padsGrid = document.getElementById('padsGrid');
   state.pads.forEach((pad, idx) => {
     const div = document.createElement('div');
@@ -3934,6 +3965,11 @@ const SAMPLER_CONFIG = {
       e.preventDefault();
       div.setPointerCapture(e.pointerId);
       state.selectedPad = idx;
+      const panControl = document.querySelector('[data-knob="swing"]');
+      if (panControl) {
+        panControl.dataset.val = String(state.banks[state.activeBank][idx].pan);
+        setKnobVisual('swing', state.banks[state.activeBank][idx].pan);
+      }
       syncChokeButton();
       state.heldPad = idx;
       div.classList.add('held');
@@ -4030,7 +4066,13 @@ const SAMPLER_CONFIG = {
       e.preventDefault();
       knob.setPointerCapture(e.pointerId);
       startY = e.clientY;
-      startVal = parseFloat(knob.dataset.val);
+      if (knob.dataset.knob === 'swing') {
+        const panPad = state.banks[state.activeBank][state.heldPad ?? state.selectedPad];
+        startVal = panPad ? panPad.pan : 0.5;
+        knob.dataset.val = String(startVal);
+      } else {
+        startVal = parseFloat(knob.dataset.val);
+      }
     });
 
     knob.addEventListener('pointermove', (e) => {
@@ -4059,8 +4101,18 @@ const SAMPLER_CONFIG = {
     if (name === 'rev') { state.revSend = val; updateMasterDsp(); setLcd(`REVERB: ${Math.round(val * 100)}%`); }
     if (name === 'master') { state.masterVol = val; updateMasterDsp(); setLcd(`MASTER: ${Math.round(val * 100)}%`); }
     if (name === 'swing') {
-      state.swing = val;
-      setLcd(`SWING: ${Math.round(val * 100)}%`);
+      const padIdx = state.heldPad ?? state.selectedPad;
+      const bankIdx = state.activeBank;
+      const panPad = state.banks[bankIdx] && state.banks[bankIdx][padIdx];
+      if (panPad) {
+        panPad.pan = val;
+        const panValue = (val - 0.5) * 2;
+        if (panPad.activeVoice && panPad.activeVoice.panNode && ctx) {
+          panPad.activeVoice.panNode.pan.setTargetAtTime(panValue, ctx.currentTime, 0.012);
+        }
+        const side = val < 0.48 ? 'LEFT' : val > 0.52 ? 'RIGHT' : 'CENTER';
+        setLcd(`B${bankIdx + 1} P${String(padIdx + 1).padStart(2, '0')} PAN ${side} ${Math.round(Math.abs(panValue) * 100)}%`, padIdx, bankIdx);
+      }
     }
 
     const target = getActiveEffectTarget();
@@ -4145,7 +4197,16 @@ const SAMPLER_CONFIG = {
         btn.setPointerCapture(e.pointerId);
         state.fx[key].active = true;
         btn.classList.add('active');
-        if (key === 'stutter') startStutter();
+        if (key === 'stutter') {
+          stutterAdjustMode = false;
+          stutterPointerX = e.clientX;
+          startStutter();
+          stutterAdjustTimer = setTimeout(() => {
+            if (!state.fx.stutter.active) return;
+            stutterAdjustMode = true;
+            setLcd(`LOOP SIZE ${STUTTER_LOOP_BEATS[stutterLoopIndex]} BEAT - SWIPE`);
+          }, 5000);
+        }
         if (key === 'vinyl') {
           updateMasterDsp();
           applyMasterVinylBrake(true);
@@ -4154,14 +4215,22 @@ const SAMPLER_CONFIG = {
       }
     });
 
+    if (key === 'stutter') {
+      btn.addEventListener('pointermove', (e) => {
+        if (!state.fx.stutter.active || !stutterAdjustMode) return;
+        const rect = btn.getBoundingClientRect();
+        const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+        const idx = Math.max(0, Math.min(STUTTER_LOOP_BEATS.length - 1, Math.round(x * (STUTTER_LOOP_BEATS.length - 1))));
+        if (idx !== stutterLoopIndex) updateStutterLoop(idx, true);
+      });
+    }
+
     if (mode === 'momentary') {
       const off = () => {
         if (!state.fx[key].active) return;
         state.fx[key].active = false;
         btn.classList.remove('active');
-        if (key === 'stutter') {
-          if (stutterTimer) { clearInterval(stutterTimer); stutterTimer = null; }
-        }
+        if (key === 'stutter') stopStutter();
         if (key === 'vinyl') {
           updateMasterDsp();
           applyMasterVinylBrake(false);
@@ -4509,7 +4578,7 @@ const SAMPLER_CONFIG = {
   setSamplerFullscreenState(true);
 
   syncFxKnobs('eq');
-  setKnobVisual('swing', state.swing);
+  setKnobVisual('swing', state.pads[state.selectedPad]?.pan ?? 0.5);
   selectBank(0);
   loadScene(0);
   populateSidechainSelect();
