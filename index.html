@@ -780,6 +780,7 @@
     white-space: nowrap;
   }
 
+  /* MIXER VIEW */
   .mixer-view {
     display: none;
     flex-direction: column;
@@ -856,9 +857,66 @@
     box-shadow: 0 0 6px rgba(255, 85, 0, 0.35);
   }
 
+  .mixer-lcd-scope {
+    flex: 1 1 50%;
+    min-height: 0;
+    width: 100%;
+    background-color: var(--lcd-bg);
+    background-image:
+      linear-gradient(var(--lcd-grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--lcd-grid) 1px, transparent 1px);
+    background-size: 4px 4px;
+    border: 2px solid #0e170e;
+    border-radius: 6px;
+    box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.85);
+    padding: 3px 5px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    color: var(--lcd-fg);
+    text-shadow: 0 0 4px var(--lcd-glow);
+    overflow: hidden;
+  }
+
+  .mixer-scope-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 6.5px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .mixer-scope-canvas {
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: block;
+  }
+
+  .mixer-scope-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 5.5px;
+    opacity: 0.82;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .mixer-channels-mode {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4px;
+    min-height: 0;
+  }
+
   .mixer-strips {
-    flex: 0 0 112px;
-    height: 112px;
+    flex: 1 1 50%;
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: 2px;
@@ -889,7 +947,7 @@
 
   .mx-strip .fader-track {
     width: 4px;
-    min-height: 36px;
+    min-height: 28px;
     margin: 1px 0;
   }
 
@@ -965,24 +1023,29 @@
 
   .mixer-master-panel {
     flex: 1;
-    display: flex;
+    display: none;
     flex-direction: column;
     justify-content: space-between;
-    gap: 3px;
-    background: rgba(0, 0, 0, 0.28);
-    border: 1px solid #252830;
-    border-radius: 5px;
-    padding: 3px 4px;
+    gap: 4px;
     min-height: 0;
   }
 
+  .mixer-master-panel.active {
+    display: flex;
+  }
+
+  .mixer-master-panel .mixer-lcd-scope {
+    flex: 0 0 60px;
+    height: 60px;
+  }
+
   .master-faders-band {
+    flex: 1 1 auto;
     display: flex;
     align-items: stretch;
     justify-content: space-between;
-    gap: 4px;
-    height: 62px;
-    flex-shrink: 0;
+    gap: 5px;
+    min-height: 62px;
   }
 
   .master-group-faders {
@@ -997,7 +1060,7 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 3px;
-    padding-left: 4px;
+    padding-left: 5px;
     border-left: 1px dashed #343842;
   }
 
@@ -1006,20 +1069,20 @@
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
-    background: rgba(255, 255, 255, 0.02);
-    border: 1px solid #24272f;
-    border-radius: 3px;
-    padding: 1.5px 1px;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid #262932;
+    border-radius: 4px;
+    padding: 2px 2px;
     min-width: 0;
   }
 
   .m-fader-strip.lr {
     border-color: rgba(255, 85, 0, 0.45);
-    background: rgba(255, 85, 0, 0.04);
+    background: rgba(255, 85, 0, 0.05);
   }
 
   .m-fader-lbl {
-    font-size: 5.5px;
+    font-size: 6px;
     font-weight: 700;
     color: var(--muted);
     line-height: 1;
@@ -1031,45 +1094,115 @@
 
   .m-fader-strip .fader-track {
     width: 4px;
-    margin: 1px 0;
+    margin: 2px 0;
+    min-height: 22px;
   }
 
   .m-fader-strip .fader-thumb {
-    width: 12px;
-    height: 7px;
+    width: 14px;
+    height: 8px;
     border-radius: 2px;
   }
 
-  .master-fx-rows {
-    flex: 1;
+  .grp-fx-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    width: 100%;
+    flex-shrink: 0;
+  }
+
+  .grp-fx-btns .mx-mini-btn {
+    font-size: 5px;
+    padding: 1.5px 0;
+  }
+
+  /* Rack 19" Style per i 3 effetti Master con ON/OFF + MIX + 4 parametri */
+  .master-rack {
+    flex: 0 0 auto;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
     gap: 2px;
-    min-height: 0;
+    background: #0a0b0d;
+    border: 1px solid #2d313a;
+    border-radius: 5px;
+    padding: 2.5px;
   }
 
-  .master-fx-row {
+  .rack-unit {
     display: grid;
-    grid-template-columns: 36px repeat(4, minmax(0, 1fr));
+    grid-template-columns: 8px 46px repeat(5, minmax(0, 1fr)) 8px;
     align-items: center;
-    gap: 2px;
-    background: rgba(255, 255, 255, 0.015);
-    border: 1px solid #20232b;
+    gap: 1.5px;
+    background: linear-gradient(180deg, #1d1f25 0%, #14161b 100%);
+    border: 1px solid #323640;
     border-radius: 3px;
-    padding: 1px 3px;
-    min-height: 0;
+    padding: 1.5px 2px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
 
-  .master-fx-tag {
-    font-size: 5.5px;
+  .rack-unit.bypassed {
+    opacity: 0.52;
+  }
+
+  .rack-ear {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    height: 100%;
+    padding: 1px 0;
+  }
+
+  .rack-screw {
+    width: 3.5px;
+    height: 3.5px;
+    border-radius: 50%;
+    background: #0d0e11;
+    border: 1px solid #4e5360;
+  }
+
+  .rack-ctrl-head {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.5px;
+    border-right: 1px solid #2a2e37;
+    padding-right: 2px;
+    min-width: 0;
+  }
+
+  .rack-title {
+    font-size: 5.2px;
     font-weight: 700;
     color: var(--lcd-fg);
     letter-spacing: 0.2px;
-    line-height: 1.05;
+    line-height: 1;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .rack-pwr-btn {
+    background: #1b1d22;
+    border: 1px solid #3a3e48;
+    border-radius: 2px;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 4.8px;
+    font-weight: 700;
+    padding: 1px 3px;
+    line-height: 1;
+    cursor: pointer;
+    letter-spacing: 0.2px;
+  }
+
+  .rack-pwr-btn.on {
+    background: #2b211b;
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: 0 0 4px rgba(255, 85, 0, 0.3);
   }
 
   .m-knob-cell {
@@ -1081,8 +1214,8 @@
   }
 
   .m-knob {
-    width: 15px;
-    height: 15px;
+    width: 13px;
+    height: 13px;
     border-radius: 50%;
     background: radial-gradient(circle at 35% 35%, #3a3d45, #141518);
     border: 1.5px solid #454952;
@@ -1097,14 +1230,14 @@
     top: 1px;
     left: 50%;
     width: 1.5px;
-    height: 4.5px;
+    height: 3.5px;
     background: var(--accent);
     transform: translateX(-50%);
     border-radius: 1px;
   }
 
   .m-knob-lbl {
-    font-size: 5px;
+    font-size: 4.6px;
     color: var(--muted);
     line-height: 1;
     white-space: nowrap;
@@ -1179,7 +1312,7 @@
       <span class="knob-label master-lbl">M.FLT</span>
     </div>
     <div class="knob-unit">
-      <div class="knob master" data-knob="rev" data-val="0.15"></div>
+      <div class="knob master" data-knob="rev" data-val="0.0"></div>
       <span class="knob-label master-lbl">REV</span>
     </div>
     <div class="knob-unit">
@@ -1190,7 +1323,7 @@
 
   <div class="lcd" id="lcdScreen">
     <div class="lcd-row">
-      <span id="lcdPad">PAD 01 [KICK]</span>
+      <span id="lcdPad">PAD 01 [A]</span>
       <div class="lcd-controls">
         <button class="lcd-btn off" id="btnMetro" title="Attiva/Disattiva Metronomo">MET</button>
         <button class="lcd-btn" id="btnQuant" title="Quantizzazione della scena selezionata">Q:OFF</button>
@@ -1198,7 +1331,7 @@
         <button class="lcd-btn" id="btnChoke" title="CHOKE: i pad dello stesso gruppo nello stesso banco si interrompono a vicenda">CHOKE OFF</button>
         <button class="lcd-btn" id="btnLoopLen" title="Lunghezza loop (battute)">4B</button>
         <button class="lcd-btn" id="btnExport" title="Esporta le scene in MP3">EXP</button>
-        <button class="lcd-btn lcd-fullscreen-btn" id="btnFullscreen" title="Schermo intero (per nascondere la barra del browser su iPhone, aggiungi alla schermata Home)" aria-label="Attiva schermo intero" aria-pressed="false">⛶</button>
+        <button class="lcd-btn lcd-fullscreen-btn" id="btnFullscreen" title="Schermo intero" aria-label="Attiva schermo intero" aria-pressed="false">⛶</button>
         <span id="lcdBpm">92</span>
       </div>
     </div>
@@ -1289,7 +1422,7 @@
         <div class="fader-track" id="volTrack">
           <div class="fader-thumb" id="volThumb"></div>
         </div>
-        <span class="fader-label" id="volVal">80%</span>
+        <span class="fader-label" id="volVal">50%</span>
       </div>
 
       <div class="swing-knob-box">
@@ -1321,8 +1454,26 @@
         </div>
         <button class="mixer-master-btn" id="btnMixerMaster" type="button" aria-pressed="false">MASTER</button>
       </div>
-      <div class="mixer-strips" id="mixerStrips"></div>
-      <div class="mixer-master-panel" id="mixerMasterPanel" style="display:none;"></div>
+
+      <div class="mixer-channels-mode" id="mixerChannelsMode">
+        <div class="mixer-lcd-scope" id="groupScopeScreen">
+          <div class="mixer-scope-header">
+            <span>GROUP BUS SPECTRUM</span>
+            <span>RTA / WAVE</span>
+          </div>
+          <canvas class="mixer-scope-canvas" id="groupScopeCanvas"></canvas>
+          <div class="mixer-scope-footer">
+            <span>60Hz</span>
+            <span>250Hz</span>
+            <span>1kHz</span>
+            <span>4kHz</span>
+            <span>16kHz</span>
+          </div>
+        </div>
+        <div class="mixer-strips" id="mixerStrips"></div>
+      </div>
+
+      <div class="mixer-master-panel" id="mixerMasterPanel"></div>
     </div>
 
     <div class="right-col">
@@ -1404,13 +1555,13 @@ const SAMPLER_CONFIG = {
   const QUANT_OPTIONS = [0, 4, 8, 16, 32];
   const LOOP_BAR_OPTIONS = [1, 2, 4, 8, 16, 32];
 
-  const makeDefaultPadClip = () => ({ ceiling: 0.85, drive: 0.35, soft: 0.65, mix: 1.0, out: 0.5 });
-  const makeDefaultPadComp = () => ({ thresh: 0.5, ratio: 0.4, attack: 0.3, release: 0.5, makeup: 0.5 });
+  const makeDefaultClipParams = () => ({ ceiling: 0.85, drive: 0.0, soft: 0.5, mix: 0.0, out: 0.5 });
+  const makeDefaultCompParams = () => ({ thresh: 0.5, ratio: 0.0, attack: 0.3, release: 0.5, makeup: 0.5 });
 
   const createPadBank = (bankIdx) => Array.from({ length: 12 }, (_, i) => ({
     name: bankIdx === 0 ? DEFAULT_NAMES[i] : `B${bankIdx + 1} PAD${String(i + 1).padStart(2, '0')}`,
     buffer: null,
-    vol: 0.8,
+    vol: 0.5,
     pan: 0.5,
     pitch: 0.5,
     filter: 1.0,
@@ -1425,8 +1576,8 @@ const SAMPLER_CONFIG = {
     chokeGroup: 0,
     clipOn: false,
     compOn: false,
-    clipParams: makeDefaultPadClip(),
-    compParams: makeDefaultPadComp()
+    clipParams: makeDefaultClipParams(),
+    compParams: makeDefaultCompParams()
   }));
 
   const banks = Array.from({ length: SAMPLER_CONFIG.bankCount }, (_, b) => createPadBank(b));
@@ -1442,23 +1593,30 @@ const SAMPLER_CONFIG = {
     loadStart: 0,
     mixerOpen: false,
     mixerMasterOpen: false,
-    mixerEditTarget: null, // { type: 'clip' | 'comp', padIdx: number, bankIdx: number }
+    mixerEditTarget: null,
     masterGroupVols: [0.85, 0.85, 0.85, 0.85],
+    groupsFx: Array.from({ length: 4 }, () => ({
+      clipOn: false,
+      compOn: false,
+      clipParams: makeDefaultClipParams(),
+      compParams: makeDefaultCompParams()
+    })),
     masterLRVols: [0.85, 0.85],
+    // Tutti i 3 effetti master partono OFF e con MIX a 0.0 (nessun effetto attivo all'avvio)
     masterFx: {
-      eq4: [0.5, 0.5, 0.5, 0.5],     // 60Hz, 280Hz, 1.8kHz, 8kHz
-      comp4: [0.5, 0.35, 0.3, 0.5],   // THR, RAT, ATK, REL
-      lim4: [0.85, 0.25, 0.5, 0.5]    // CEIL, GAIN, REL, MIX
+      eq4: { on: false, mix: 0.0, bands: [0.5, 0.5, 0.5, 0.5] },
+      comp4: { on: false, mix: 0.0, params: [0.5, 0.0, 0.3, 0.5] },
+      lim4: { on: false, mix: 0.0, params: [1.0, 0.0, 0.5, 0.0] }
     },
     sidechainSource: null,
     sidechainDuckAmt: 0.0,
     activeFxFocus: 'eq',
     fx: {
-      eq: { active: true, p1: 0.5, p2: 0.5, p3: 0.5, labels: ['LOW', 'MID', 'HIGH'] },
-      gater: { active: false, p1: 0.5, p2: 0.5, p3: 0.5, labels: ['RATE', 'DEPTH', 'SHAPE'] },
-      vinyl: { active: false, p1: 0.5, p2: 0.5, p3: 0.5, labels: ['BRAKE', 'WOW', 'NOISE'] }
+      eq: { active: false, p1: 0.5, p2: 0.5, p3: 0.5, labels: ['LOW', 'MID', 'HIGH'] },
+      gater: { active: false, p1: 0.0, p2: 0.0, p3: 0.0, labels: ['RATE', 'DEPTH', 'SHAPE'] },
+      vinyl: { active: false, p1: 0.0, p2: 0.0, p3: 0.0, labels: ['BRAKE', 'WOW', 'NOISE'] }
     },
-    revSend: 0.15,
+    revSend: 0.0,
     masterFilter: 1.0,
     masterVol: 0.85,
     lcdLockUntil: 0,
@@ -1496,7 +1654,11 @@ const SAMPLER_CONFIG = {
   };
 
   let masterGain, masterFilterNode, eqLow, eqMid, eqHigh;
-  let mEq1, mEq2, mEq3, mEq4, mComp, mLimDry, mLimWet, mLimShaper;
+  let groupBusNodes = [];
+  let groupAnalyser, masterSplitter, masterAnalyserL, masterAnalyserR;
+  let mEqDry, mEqWet, mEq1, mEq2, mEq3, mEq4;
+  let mCompDry, mCompWet, mComp;
+  let mLimDry, mLimWet, mLimShaper;
   let gaterGain, vinylDelayNode, vinylGain, convolver, revGain, padDelayNode, padDelayFb, masterAnalyser;
   let gaterTimer = null;
   let meterRafId = null;
@@ -1682,6 +1844,96 @@ const SAMPLER_CONFIG = {
     return buf;
   }
 
+  function buildGroupBusList(targetCtx, destinationEqLow) {
+    return Array.from({ length: 4 }, () => {
+      const input = targetCtx.createGain();
+      const comp = targetCtx.createDynamicsCompressor();
+      const compMakeup = targetCtx.createGain();
+      const clipDry = targetCtx.createGain();
+      const clipWet = targetCtx.createGain();
+      const clipShaper = targetCtx.createWaveShaper();
+      clipShaper.oversample = '4x';
+      const output = targetCtx.createGain();
+
+      input.connect(comp);
+      comp.connect(compMakeup);
+      compMakeup.connect(clipDry);
+      compMakeup.connect(clipShaper);
+      clipShaper.connect(clipWet);
+      clipDry.connect(output);
+      clipWet.connect(output);
+      output.connect(destinationEqLow);
+
+      return { input, comp, compMakeup, clipDry, clipWet, clipShaper, output };
+    });
+  }
+
+  function applyGroupBusParamsToList(busList) {
+    busList.forEach((bus, gIdx) => {
+      const gfx = state.groupsFx[gIdx];
+      if (gfx.compOn) {
+        const cp = gfx.compParams;
+        bus.comp.threshold.value = -42 + cp.thresh * 36;
+        bus.comp.ratio.value = 1.5 + cp.ratio * 15;
+        bus.comp.attack.value = 0.003 + cp.attack * 0.08;
+        bus.comp.release.value = 0.04 + cp.release * 0.45;
+        bus.compMakeup.gain.value = 0.7 + cp.makeup * 0.8;
+      } else {
+        bus.comp.threshold.value = 0;
+        bus.comp.ratio.value = 1;
+        bus.compMakeup.gain.value = 1.0;
+      }
+
+      if (gfx.clipOn) {
+        const clp = gfx.clipParams;
+        bus.clipShaper.curve = makeClipperCurve(clp.ceiling, clp.drive, clp.soft);
+        const wet = Math.max(0, Math.min(1, clp.mix));
+        const outTrim = 0.5 + clp.out * 1.0;
+        bus.clipDry.gain.value = (1 - wet) * outTrim;
+        bus.clipWet.gain.value = wet * outTrim;
+      } else {
+        bus.clipDry.gain.value = 1.0;
+        bus.clipWet.gain.value = 0.0;
+      }
+    });
+  }
+
+  function applyMasterRackNodes(nodes, nowTime) {
+    const mfx = state.masterFx;
+
+    // 1) EQ-4B con ON/OFF e MIX
+    const eqOn = Boolean(mfx.eq4.on);
+    const eqMix = eqOn ? Math.max(0, Math.min(1, mfx.eq4.mix)) : 0;
+    const [g1, g2, g3, g4] = mfx.eq4.bands;
+    nodes.eq1.gain.setTargetAtTime((g1 - 0.5) * 20, nowTime, 0.01);
+    nodes.eq2.gain.setTargetAtTime((g2 - 0.5) * 20, nowTime, 0.01);
+    nodes.eq3.gain.setTargetAtTime((g3 - 0.5) * 20, nowTime, 0.01);
+    nodes.eq4.gain.setTargetAtTime((g4 - 0.5) * 20, nowTime, 0.01);
+    nodes.eqDry.gain.setTargetAtTime(1 - eqMix, nowTime, 0.01);
+    nodes.eqWet.gain.setTargetAtTime(eqMix, nowTime, 0.01);
+
+    // 2) M-COMP con ON/OFF e MIX
+    const compOn = Boolean(mfx.comp4.on);
+    const compMix = compOn ? Math.max(0, Math.min(1, mfx.comp4.mix)) : 0;
+    const [thr, rat, atk, rel] = mfx.comp4.params;
+    nodes.comp.threshold.setTargetAtTime(-40 + thr * 36, nowTime, 0.01);
+    nodes.comp.ratio.setTargetAtTime(1 + rat * 15, nowTime, 0.01);
+    nodes.comp.attack.setTargetAtTime(0.003 + atk * 0.08, nowTime, 0.01);
+    nodes.comp.release.setTargetAtTime(0.04 + rel * 0.45, nowTime, 0.01);
+    nodes.compDry.gain.setTargetAtTime(1 - compMix, nowTime, 0.01);
+    nodes.compWet.gain.setTargetAtTime(compMix, nowTime, 0.01);
+
+    // 3) LIMIT con ON/OFF e MIX
+    const limOn = Boolean(mfx.lim4.on);
+    const limMix = limOn ? Math.max(0, Math.min(1, mfx.lim4.mix)) : 0;
+    const [ceilN, gainN] = mfx.lim4.params;
+    const ceil = Math.max(0.15, ceilN);
+    const drive = 1.0 + gainN * 4.0;
+    nodes.limShaper.curve = makeClipperCurve(ceil, Math.min(1, gainN * 0.85), 0.85);
+    nodes.limDry.gain.setTargetAtTime(1 - limMix, nowTime, 0.01);
+    nodes.limWet.gain.setTargetAtTime(limMix * drive, nowTime, 0.01);
+  }
+
   function setupMasterChain() {
     eqLow = ctx.createBiquadFilter();
     eqLow.type = 'lowshelf';
@@ -1696,14 +1948,20 @@ const SAMPLER_CONFIG = {
     eqHigh.type = 'highshelf';
     eqHigh.frequency.value = 5500;
 
+    groupBusNodes = buildGroupBusList(ctx, eqLow);
+
+    groupAnalyser = ctx.createAnalyser();
+    groupAnalyser.fftSize = 512;
+    groupAnalyser.smoothingTimeConstant = 0.65;
+    eqHigh.connect(groupAnalyser);
+
     gaterGain = ctx.createGain();
     gaterGain.gain.value = 1.0;
 
-    // Delay condiviso per i singoli pad (dosato da pad.delay su ciascun pad)
     padDelayNode = ctx.createDelay(2.0);
     padDelayNode.delayTime.value = (60 / state.bpm) * 0.75;
     padDelayFb = ctx.createGain();
-    padDelayFb.gain.value = 0.35;
+    padDelayFb.gain.value = 0.0;
     padDelayNode.connect(padDelayFb);
     padDelayFb.connect(padDelayNode);
 
@@ -1717,17 +1975,37 @@ const SAMPLER_CONFIG = {
     masterFilterNode.Q.value = 1.1;
     masterFilterNode.frequency.value = 120 * Math.pow(160, state.masterFilter);
 
-    // Master EQ 4-bande + Compressore + Limiter
+    // Rack EQ-4B parallelo (Dry/Wet)
+    const rackIn = ctx.createGain();
+    mEqDry = ctx.createGain();
+    mEqWet = ctx.createGain();
     mEq1 = ctx.createBiquadFilter(); mEq1.type = 'lowshelf'; mEq1.frequency.value = 60;
     mEq2 = ctx.createBiquadFilter(); mEq2.type = 'peaking'; mEq2.frequency.value = 280; mEq2.Q.value = 1.0;
     mEq3 = ctx.createBiquadFilter(); mEq3.type = 'peaking'; mEq3.frequency.value = 1800; mEq3.Q.value = 1.0;
     mEq4 = ctx.createBiquadFilter(); mEq4.type = 'highshelf'; mEq4.frequency.value = 8000;
+    const eqSum = ctx.createGain();
+    rackIn.connect(mEqDry);
+    rackIn.connect(mEq1); mEq1.connect(mEq2); mEq2.connect(mEq3); mEq3.connect(mEq4); mEq4.connect(mEqWet);
+    mEqDry.connect(eqSum); mEqWet.connect(eqSum);
 
+    // Rack M-COMP parallelo (Dry/Wet)
+    mCompDry = ctx.createGain();
+    mCompWet = ctx.createGain();
     mComp = ctx.createDynamicsCompressor();
+    const compSum = ctx.createGain();
+    eqSum.connect(mCompDry);
+    eqSum.connect(mComp); mComp.connect(mCompWet);
+    mCompDry.connect(compSum); mCompWet.connect(compSum);
+
+    // Rack LIMIT parallelo (Dry/Wet)
     mLimShaper = ctx.createWaveShaper();
     mLimShaper.oversample = '4x';
     mLimDry = ctx.createGain();
     mLimWet = ctx.createGain();
+    const limSum = ctx.createGain();
+    compSum.connect(mLimDry);
+    compSum.connect(mLimShaper); mLimShaper.connect(mLimWet);
+    mLimDry.connect(limSum); mLimWet.connect(limSum);
 
     vinylDelayNode = ctx.createDelay(1.0);
     vinylDelayNode.delayTime.value = 0.002;
@@ -1739,7 +2017,13 @@ const SAMPLER_CONFIG = {
 
     masterAnalyser = ctx.createAnalyser();
     masterAnalyser.fftSize = 1024;
-    masterAnalyser.smoothingTimeConstant = 0.25;
+    masterAnalyser.smoothingTimeConstant = 0.45;
+
+    masterSplitter = ctx.createChannelSplitter(2);
+    masterAnalyserL = ctx.createAnalyser();
+    masterAnalyserR = ctx.createAnalyser();
+    masterAnalyserL.fftSize = 256;
+    masterAnalyserR.fftSize = 256;
 
     eqLow.connect(eqMid);
     eqMid.connect(eqHigh);
@@ -1751,24 +2035,115 @@ const SAMPLER_CONFIG = {
     revGain.connect(masterFilterNode);
 
     padDelayNode.connect(masterFilterNode);
+    masterFilterNode.connect(rackIn);
 
-    masterFilterNode.connect(mEq1);
-    mEq1.connect(mEq2);
-    mEq2.connect(mEq3);
-    mEq3.connect(mEq4);
-    mEq4.connect(mComp);
-
-    mComp.connect(mLimDry);
-    mComp.connect(mLimShaper);
-    mLimShaper.connect(mLimWet);
-
-    mLimDry.connect(vinylDelayNode);
-    mLimWet.connect(vinylDelayNode);
+    limSum.connect(vinylDelayNode);
     vinylDelayNode.connect(vinylGain);
     vinylGain.connect(masterGain);
     masterGain.connect(masterAnalyser);
+    masterGain.connect(masterSplitter);
+    masterSplitter.connect(masterAnalyserL, 0);
+    masterSplitter.connect(masterAnalyserR, 1);
     masterGain.connect(ctx.destination);
     updateMasterDsp();
+  }
+
+  function renderDigitalScopeCanvas(canvas, analyserMain, analyserL, analyserR, isMasterScope) {
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    const w = Math.max(20, Math.floor((rect.width || 240) * dpr));
+    const h = Math.max(16, Math.floor((rect.height || 50) * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    const g = canvas.getContext('2d');
+    if (!g) return;
+    g.clearRect(0, 0, w, h);
+
+    const rootStyle = getComputedStyle(document.documentElement);
+    const fgColor = rootStyle.getPropertyValue('--lcd-fg').trim() || '#55aaff';
+    const dimColor = rootStyle.getPropertyValue('--lcd-dim').trim() || '#1e456b';
+    const brightColor = rootStyle.getPropertyValue('--lcd-wave-bright').trim() || '#a8d7ff';
+
+    const scopeW = isMasterScope ? Math.floor(w * 0.72) : w;
+    const vectorX0 = scopeW + Math.floor(4 * dpr);
+    const vectorW = w - vectorX0;
+
+    g.strokeStyle = dimColor;
+    g.lineWidth = Math.max(1, dpr);
+    g.beginPath();
+    g.moveTo(0, h * 0.5);
+    g.lineTo(scopeW, h * 0.5);
+    g.stroke();
+
+    if (analyserMain && ctx && ctx.state === 'running') {
+      const freqLen = analyserMain.frequencyBinCount;
+      const freqData = new Uint8Array(freqLen);
+      const timeData = new Float32Array(analyserMain.fftSize);
+      analyserMain.getByteFrequencyData(freqData);
+      analyserMain.getFloatTimeDomainData(timeData);
+
+      const bars = 28;
+      const barW = Math.max(1, (scopeW / bars) - dpr);
+      for (let b = 0; b < bars; b++) {
+        const startBin = Math.floor(Math.pow(b / bars, 1.75) * (freqLen * 0.75));
+        const endBin = Math.max(startBin + 1, Math.floor(Math.pow((b + 1) / bars, 1.75) * (freqLen * 0.75)));
+        let sum = 0;
+        for (let k = startBin; k < Math.min(endBin, freqLen); k++) sum += freqData[k];
+        const mag = (sum / Math.max(1, endBin - startBin)) / 255;
+        const barH = Math.max(1, mag * (h - 2 * dpr));
+        g.fillStyle = dimColor;
+        g.fillRect(b * (scopeW / bars), h - barH, barW, barH);
+        g.fillStyle = fgColor;
+        g.fillRect(b * (scopeW / bars), h - barH, barW, Math.max(1.5 * dpr, dpr));
+      }
+
+      g.strokeStyle = brightColor;
+      g.lineWidth = Math.max(1.2, dpr * 1.2);
+      g.beginPath();
+      const step = Math.max(1, Math.floor(timeData.length / scopeW));
+      for (let x = 0; x < scopeW; x++) {
+        const sample = timeData[Math.min(timeData.length - 1, x * step)] || 0;
+        const y = h * 0.5 - sample * (h * 0.44);
+        if (x === 0) g.moveTo(x, y);
+        else g.lineTo(x, y);
+      }
+      g.stroke();
+
+      if (isMasterScope && vectorW > 16 && analyserL && analyserR) {
+        const cx = vectorX0 + vectorW * 0.5;
+        const cy = h * 0.5;
+        const rad = Math.min(vectorW, h) * 0.44;
+
+        g.strokeStyle = dimColor;
+        g.lineWidth = Math.max(1, dpr);
+        g.strokeRect(vectorX0, 1, vectorW - 1, h - 2);
+        g.beginPath();
+        g.moveTo(cx - rad, cy - rad);
+        g.lineTo(cx + rad, cy + rad);
+        g.moveTo(cx - rad, cy + rad);
+        g.lineTo(cx + rad, cy - rad);
+        g.stroke();
+
+        const bufL = new Float32Array(analyserL.fftSize);
+        const bufR = new Float32Array(analyserR.fftSize);
+        analyserL.getFloatTimeDomainData(bufL);
+        analyserR.getFloatTimeDomainData(bufR);
+
+        g.fillStyle = brightColor;
+        for (let i = 0; i < bufL.length; i += 2) {
+          const l = bufL[i];
+          const r = bufR[i];
+          const mid = (l + r) * 0.707;
+          const side = (l - r) * 0.707;
+          const px = Math.max(vectorX0 + 2, Math.min(vectorX0 + vectorW - 2, cx + side * rad * 1.4));
+          const py = Math.max(2, Math.min(h - 2, cy - mid * rad * 1.4));
+          g.fillRect(px, py, Math.max(1.2, dpr), Math.max(1.2, dpr));
+        }
+      }
+    }
   }
 
   function startMasterMeter() {
@@ -1815,6 +2190,17 @@ const SAMPLER_CONFIG = {
         peakEl.style.opacity = '0';
         clipEl.classList.remove('active');
       }
+
+      if (state.mixerOpen) {
+        if (state.mixerMasterOpen) {
+          const mCanvas = document.getElementById('masterScopeCanvas');
+          renderDigitalScopeCanvas(mCanvas, masterAnalyser, masterAnalyserL, masterAnalyserR, true);
+        } else {
+          const gCanvas = document.getElementById('groupScopeCanvas');
+          renderDigitalScopeCanvas(gCanvas, groupAnalyser, null, null, false);
+        }
+      }
+
       meterRafId = requestAnimationFrame(renderMeter);
     };
 
@@ -2012,7 +2398,7 @@ const SAMPLER_CONFIG = {
   }
 
   function getGroupIndexForPad(padIdx) {
-    return Math.min(3, Math.floor(padIdx / 3)); // G1: 1-3, G2: 4-6, G3: 7-9, G4: 10-12
+    return Math.min(3, Math.floor(padIdx / 3));
   }
 
   function getPadEffectiveGain(pad, bankIdx, padIdx) {
@@ -2225,43 +2611,31 @@ const SAMPLER_CONFIG = {
 
   function updateMasterDsp() {
     if (!ctx) return;
+    const now = ctx.currentTime;
     const eq = state.fx.eq;
     eqLow.gain.value = eq.active ? (eq.p1 - 0.5) * 24 : 0;
     eqMid.gain.value = eq.active ? (eq.p2 - 0.5) * 24 : 0;
     eqHigh.gain.value = eq.active ? (eq.p3 - 0.5) * 24 : 0;
 
+    if (groupBusNodes.length) {
+      applyGroupBusParamsToList(groupBusNodes);
+    }
+
     if (!state.fx.vinyl.active) {
       const baseFreq = 120 * Math.pow(160, state.masterFilter);
-      masterFilterNode.frequency.setTargetAtTime(baseFreq, ctx.currentTime, 0.015);
+      masterFilterNode.frequency.setTargetAtTime(baseFreq, now, 0.015);
     }
     revGain.gain.value = state.revSend;
     if (padDelayNode) padDelayNode.delayTime.value = (60 / state.bpm) * 0.75;
+    if (padDelayFb) padDelayFb.gain.value = 0.35;
 
-    // Master 4-band EQ
-    if (mEq1 && mEq2 && mEq3 && mEq4) {
-      const [g1, g2, g3, g4] = state.masterFx.eq4;
-      mEq1.gain.value = (g1 - 0.5) * 20;
-      mEq2.gain.value = (g2 - 0.5) * 20;
-      mEq3.gain.value = (g3 - 0.5) * 20;
-      mEq4.gain.value = (g4 - 0.5) * 20;
-    }
-
-    // Master Compressor
-    if (mComp) {
-      const [thr, rat, atk, rel] = state.masterFx.comp4;
-      mComp.threshold.value = -40 + thr * 36;
-      mComp.ratio.value = 1.5 + rat * 14.5;
-      mComp.attack.value = 0.003 + atk * 0.08;
-      mComp.release.value = 0.04 + rel * 0.45;
-    }
-
-    // Master Limiter
-    if (mLimShaper && mLimDry && mLimWet) {
-      const [ceilN, driveN, _relN, mixN] = state.masterFx.lim4;
-      const ceil = Math.max(0.15, ceilN);
-      mLimShaper.curve = makeClipperCurve(ceil, driveN * 0.75, 0.85);
-      mLimDry.gain.value = (1 - mixN) * ceil;
-      mLimWet.gain.value = mixN * ceil;
+    if (mEq1 && mComp && mLimShaper) {
+      applyMasterRackNodes({
+        eq1: mEq1, eq2: mEq2, eq3: mEq3, eq4: mEq4,
+        eqDry: mEqDry, eqWet: mEqWet,
+        comp: mComp, compDry: mCompDry, compWet: mCompWet,
+        limShaper: mLimShaper, limDry: mLimDry, limWet: mLimWet
+      }, now);
     }
 
     masterGain.gain.value = state.masterVol;
@@ -2279,11 +2653,11 @@ const SAMPLER_CONFIG = {
         return;
       }
       const rateIdx = Math.min(3, Math.floor(state.fx.gater.p1 * 4));
-      const divsPerBeat = [1, 2, 4, 8][rateIdx]; // 1/4, 1/8, 1/16, 1/32
+      const divsPerBeat = [1, 2, 4, 8][rateIdx];
       const stepMs = (60000 / state.bpm) / divsPerBeat;
-      const depth = Math.max(0.02, Math.min(0.98, state.fx.gater.p2 || 0.75));
+      const depth = Math.max(0.0, Math.min(0.98, state.fx.gater.p2 || 0.0));
       const floor = 1.0 - depth;
-      const smooth = Math.max(0.003, (state.fx.gater.p3 || 0.1) * 0.04);
+      const smooth = Math.max(0.003, (state.fx.gater.p3 || 0.0) * 0.04);
 
       open = !open;
       gaterGain.gain.setTargetAtTime(open ? 1.0 : floor, ctx.currentTime, smooth);
@@ -2320,12 +2694,11 @@ const SAMPLER_CONFIG = {
     }, relSec * 1000);
   }
 
-  // Costruisce la catena per-pad (Comp -> Clipper dry/wet -> Pan -> Delay send -> eqLow)
-  function buildPerPadVoiceChain(targetCtx, pad, bankIdx, padIdx, vcaNode, destinationEqLow, destinationDelayNode, startTimeSec) {
+  function buildPerPadVoiceChain(targetCtx, pad, padIdx, vcaNode, destinationGroupInput, destinationDelayNode, startTimeSec) {
     let curNode = vcaNode;
 
     if (pad.compOn) {
-      const cp = pad.compParams || makeDefaultPadComp();
+      const cp = pad.compParams || makeDefaultCompParams();
       const padComp = targetCtx.createDynamicsCompressor();
       padComp.threshold.value = -42 + cp.thresh * 36;
       padComp.ratio.value = 1.5 + cp.ratio * 15;
@@ -2339,7 +2712,7 @@ const SAMPLER_CONFIG = {
     }
 
     if (pad.clipOn) {
-      const clp = pad.clipParams || makeDefaultPadClip();
+      const clp = pad.clipParams || makeDefaultClipParams();
       const padClip = targetCtx.createWaveShaper();
       padClip.curve = makeClipperCurve(clp.ceiling, clp.drive, clp.soft);
       padClip.oversample = '4x';
@@ -2362,12 +2735,13 @@ const SAMPLER_CONFIG = {
 
     const panNode = targetCtx.createStereoPanner ? targetCtx.createStereoPanner() : null;
     if (panNode) {
-      panNode.pan.value = Math.max(-1, Math.min(1, (pad.pan - 0.5) * 2));
+      const lrBias = ((state.masterLRVols[1] ?? 0.85) - (state.masterLRVols[0] ?? 0.85)) * 0.5;
+      panNode.pan.value = Math.max(-1, Math.min(1, (pad.pan - 0.5) * 2 + lrBias));
       curNode.connect(panNode);
       curNode = panNode;
     }
 
-    curNode.connect(destinationEqLow);
+    curNode.connect(destinationGroupInput);
 
     const delayAmt = Math.max(0, Math.min(1, pad.delay || 0));
     if (delayAmt > 0.001 && destinationDelayNode) {
@@ -2405,7 +2779,6 @@ const SAMPLER_CONFIG = {
 
     if (!isPadAudible(p)) return;
 
-    // Choke limitato a ciascun banco
     if (p.chokeGroup > 0) {
       targetBank.forEach((other, otherIdx) => {
         if (otherIdx !== idx && other.chokeGroup === p.chokeGroup && other.activeVoice) {
@@ -2438,7 +2811,9 @@ const SAMPLER_CONFIG = {
     src.connect(filter);
     filter.connect(vca);
 
-    const { panNode } = buildPerPadVoiceChain(ctx, p, bankIdx, idx, vca, eqLow, padDelayNode, now);
+    const grpIdx = getGroupIndexForPad(idx);
+    const destGrp = groupBusNodes[grpIdx] ? groupBusNodes[grpIdx].input : eqLow;
+    const { panNode } = buildPerPadVoiceChain(ctx, p, idx, vca, destGrp, padDelayNode, now);
 
     const dur = p.buffer.duration;
     const startOffset = Math.min(p.start, p.end) * dur;
@@ -2779,12 +3154,25 @@ const SAMPLER_CONFIG = {
     document.getElementById('lcdMain').textContent = mainText;
   }
 
-  function getActiveChannelEffectTarget() {
+  function getActiveEffectTarget() {
     if (!state.mixerOpen || !state.mixerEditTarget) return null;
+    if (state.mixerEditTarget.scope === 'group') {
+      const gIdx = state.mixerEditTarget.groupIdx;
+      const gfx = state.groupsFx[gIdx];
+      if (!gfx) return null;
+      return { scope: 'group', groupIdx: gIdx, item: gfx, type: state.mixerEditTarget.type, label: `GRP ${gIdx + 1}` };
+    }
     const bank = state.banks[state.mixerEditTarget.bankIdx];
     const pad = bank && bank[state.mixerEditTarget.padIdx];
     if (!pad) return null;
-    return { bankIdx: state.mixerEditTarget.bankIdx, padIdx: state.mixerEditTarget.padIdx, pad, type: state.mixerEditTarget.type };
+    return {
+      scope: 'pad',
+      bankIdx: state.mixerEditTarget.bankIdx,
+      padIdx: state.mixerEditTarget.padIdx,
+      item: pad,
+      type: state.mixerEditTarget.type,
+      label: `B${state.mixerEditTarget.bankIdx + 1} P${state.mixerEditTarget.padIdx + 1}`
+    };
   }
 
   function syncPadKnobsRow() {
@@ -2794,9 +3182,9 @@ const SAMPLER_CONFIG = {
     const lbl4 = document.getElementById('lbl-pk4');
     const lbl5 = document.getElementById('lbl-pk5');
 
-    const target = getActiveChannelEffectTarget();
+    const target = getActiveEffectTarget();
     if (target && target.type === 'clip') {
-      const cp = target.pad.clipParams;
+      const cp = target.item.clipParams;
       lbl1.textContent = 'CEIL';
       lbl2.textContent = 'DRIVE';
       lbl3.textContent = 'SOFT';
@@ -2811,7 +3199,7 @@ const SAMPLER_CONFIG = {
     }
 
     if (target && target.type === 'comp') {
-      const cmp = target.pad.compParams;
+      const cmp = target.item.compParams;
       lbl1.textContent = 'THRES';
       lbl2.textContent = 'RATIO';
       lbl3.textContent = 'ATK';
@@ -2861,7 +3249,7 @@ const SAMPLER_CONFIG = {
 
   function updateSidechainVisibility() {
     const scWrap = document.getElementById('mixerScWrap');
-    const target = getActiveChannelEffectTarget();
+    const target = getActiveEffectTarget();
     const showSc = Boolean(state.mixerOpen && target && target.type === 'comp');
     scWrap.classList.toggle('visible', showSc);
   }
@@ -2971,12 +3359,12 @@ const SAMPLER_CONFIG = {
       const miniStack = document.createElement('div');
       miniStack.className = 'mx-mini-stack';
 
-      const isSelectedClip = state.mixerEditTarget && state.mixerEditTarget.bankIdx === state.activeBank && state.mixerEditTarget.padIdx === idx && state.mixerEditTarget.type === 'clip';
+      const isSelectedClip = state.mixerEditTarget && state.mixerEditTarget.scope === 'pad' && state.mixerEditTarget.bankIdx === state.activeBank && state.mixerEditTarget.padIdx === idx && state.mixerEditTarget.type === 'clip';
       const clipBtn = document.createElement('button');
       clipBtn.type = 'button';
       clipBtn.className = 'mx-mini-btn';
       clipBtn.textContent = 'CLP';
-      clipBtn.title = `Clipper CH ${idx + 1} (solo su questo pad)`;
+      clipBtn.title = `Clipper CH ${idx + 1}`;
       if (pad.clipOn) clipBtn.classList.add('on');
       if (isSelectedClip) clipBtn.classList.add('selected');
       clipBtn.addEventListener('click', (e) => {
@@ -2985,7 +3373,7 @@ const SAMPLER_CONFIG = {
         if (isSelectedClip) {
           pad.clipOn = !pad.clipOn;
         } else {
-          state.mixerEditTarget = { type: 'clip', bankIdx: state.activeBank, padIdx: idx };
+          state.mixerEditTarget = { scope: 'pad', type: 'clip', bankIdx: state.activeBank, padIdx: idx };
           if (!pad.clipOn) pad.clipOn = true;
         }
         updateSidechainVisibility();
@@ -2994,12 +3382,12 @@ const SAMPLER_CONFIG = {
         setLcd(`B${state.activeBank + 1} P${idx + 1} CLP ${pad.clipOn ? 'ON' : 'OFF'}`, idx);
       });
 
-      const isSelectedComp = state.mixerEditTarget && state.mixerEditTarget.bankIdx === state.activeBank && state.mixerEditTarget.padIdx === idx && state.mixerEditTarget.type === 'comp';
+      const isSelectedComp = state.mixerEditTarget && state.mixerEditTarget.scope === 'pad' && state.mixerEditTarget.bankIdx === state.activeBank && state.mixerEditTarget.padIdx === idx && state.mixerEditTarget.type === 'comp';
       const compBtn = document.createElement('button');
       compBtn.type = 'button';
       compBtn.className = 'mx-mini-btn';
       compBtn.textContent = 'CMP';
-      compBtn.title = `Compressor CH ${idx + 1} (solo su questo pad)`;
+      compBtn.title = `Compressor CH ${idx + 1}`;
       if (pad.compOn) compBtn.classList.add('on');
       if (isSelectedComp) compBtn.classList.add('selected');
       compBtn.addEventListener('click', (e) => {
@@ -3008,7 +3396,7 @@ const SAMPLER_CONFIG = {
         if (isSelectedComp) {
           pad.compOn = !pad.compOn;
         } else {
-          state.mixerEditTarget = { type: 'comp', bankIdx: state.activeBank, padIdx: idx };
+          state.mixerEditTarget = { scope: 'pad', type: 'comp', bankIdx: state.activeBank, padIdx: idx };
           if (!pad.compOn) pad.compOn = true;
         }
         updateSidechainVisibility();
@@ -3032,6 +3420,24 @@ const SAMPLER_CONFIG = {
     const panel = document.getElementById('mixerMasterPanel');
     if (!panel) return;
     panel.innerHTML = '';
+
+    const scopeBox = document.createElement('div');
+    scopeBox.className = 'mixer-lcd-scope';
+    scopeBox.innerHTML = `
+      <div class="mixer-scope-header">
+        <span>MASTER SPECTRUM &amp; WAVE</span>
+        <span>STEREO 2D</span>
+      </div>
+      <canvas class="mixer-scope-canvas" id="masterScopeCanvas"></canvas>
+      <div class="mixer-scope-footer">
+        <span>30Hz</span>
+        <span>200Hz</span>
+        <span>1kHz</span>
+        <span>5kHz</span>
+        <span>L/R PHASE</span>
+      </div>
+    `;
+    panel.appendChild(scopeBox);
 
     const fadersBand = document.createElement('div');
     fadersBand.className = 'master-faders-band';
@@ -3073,8 +3479,64 @@ const SAMPLER_CONFIG = {
         setGrp(1 - (e.clientY - r.top) / r.height);
       });
 
+      const gfx = state.groupsFx[gIdx];
+      const btnsRow = document.createElement('div');
+      btnsRow.className = 'grp-fx-btns';
+
+      const isGrpClipSel = state.mixerEditTarget && state.mixerEditTarget.scope === 'group' && state.mixerEditTarget.groupIdx === gIdx && state.mixerEditTarget.type === 'clip';
+      const clpBtn = document.createElement('button');
+      clpBtn.type = 'button';
+      clpBtn.className = 'mx-mini-btn';
+      clpBtn.textContent = 'CLP';
+      clpBtn.title = `Clipper Gruppo ${gIdx + 1}`;
+      if (gfx.clipOn) clpBtn.classList.add('on');
+      if (isGrpClipSel) clpBtn.classList.add('selected');
+      clpBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        ensureAudio();
+        if (isGrpClipSel) {
+          gfx.clipOn = !gfx.clipOn;
+        } else {
+          state.mixerEditTarget = { scope: 'group', type: 'clip', groupIdx: gIdx };
+          if (!gfx.clipOn) gfx.clipOn = true;
+        }
+        updateMasterDsp();
+        updateSidechainVisibility();
+        renderMixerMasterPanel();
+        syncPadKnobsRow();
+        setLcd(`GRP ${gIdx + 1} CLP ${gfx.clipOn ? 'ON' : 'OFF'}`);
+      });
+
+      const isGrpCompSel = state.mixerEditTarget && state.mixerEditTarget.scope === 'group' && state.mixerEditTarget.groupIdx === gIdx && state.mixerEditTarget.type === 'comp';
+      const cmpBtn = document.createElement('button');
+      cmpBtn.type = 'button';
+      cmpBtn.className = 'mx-mini-btn';
+      cmpBtn.textContent = 'CMP';
+      cmpBtn.title = `Compressor Gruppo ${gIdx + 1}`;
+      if (gfx.compOn) cmpBtn.classList.add('on');
+      if (isGrpCompSel) cmpBtn.classList.add('selected');
+      cmpBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        ensureAudio();
+        if (isGrpCompSel) {
+          gfx.compOn = !gfx.compOn;
+        } else {
+          state.mixerEditTarget = { scope: 'group', type: 'comp', groupIdx: gIdx };
+          if (!gfx.compOn) gfx.compOn = true;
+        }
+        updateMasterDsp();
+        updateSidechainVisibility();
+        renderMixerMasterPanel();
+        syncPadKnobsRow();
+        setLcd(`GRP ${gIdx + 1} CMP ${gfx.compOn ? 'ON' : 'OFF'}`);
+      });
+
+      btnsRow.appendChild(clpBtn);
+      btnsRow.appendChild(cmpBtn);
+
       strip.appendChild(l);
       strip.appendChild(track);
+      strip.appendChild(btnsRow);
       grpBox.appendChild(strip);
     });
 
@@ -3122,33 +3584,66 @@ const SAMPLER_CONFIG = {
 
     fadersBand.appendChild(grpBox);
     fadersBand.appendChild(lrBox);
+    panel.appendChild(fadersBand);
 
-    // 3 file di 4 knob: 1) EQ 4 bande, 2) Compressore, 3) Limiter
-    const fxRowsBox = document.createElement('div');
-    fxRowsBox.className = 'master-fx-rows';
+    // Rack 3 moduli Master: ciascuno ha pulsante ON/OFF + MIX + 4 parametri
+    const rackBox = document.createElement('div');
+    rackBox.className = 'master-rack';
 
     const rowsSpec = [
-      { key: 'eq4', tag: '4B EQ', labels: ['60HZ', '280HZ', '1K8', '8KHZ'] },
-      { key: 'comp4', tag: 'COMP', labels: ['THR', 'RAT', 'ATK', 'REL'] },
-      { key: 'lim4', tag: 'LIMIT', labels: ['CEIL', 'GAIN', 'REL', 'MIX'] }
+      { key: 'eq4', tag: 'EQ-4B', arrayKey: 'bands', labels: ['MIX', '60HZ', '280HZ', '1K8', '8KHZ'] },
+      { key: 'comp4', tag: 'M-COMP', arrayKey: 'params', labels: ['MIX', 'THR', 'RAT', 'ATK', 'REL'] },
+      { key: 'lim4', tag: 'LIMIT', arrayKey: 'params', labels: ['MIX', 'CEIL', 'GAIN', 'REL', 'SHAPE'] }
     ];
 
     rowsSpec.forEach((rowInfo) => {
-      const rowEl = document.createElement('div');
-      rowEl.className = 'master-fx-row';
+      const fxObj = state.masterFx[rowInfo.key];
+      const unit = document.createElement('div');
+      unit.className = `rack-unit${fxObj.on ? '' : ' bypassed'}`;
+
+      const earL = document.createElement('div');
+      earL.className = 'rack-ear';
+      earL.innerHTML = '<span class="rack-screw"></span><span class="rack-screw"></span>';
+      unit.appendChild(earL);
+
+      const ctrlHead = document.createElement('div');
+      ctrlHead.className = 'rack-ctrl-head';
 
       const tagEl = document.createElement('span');
-      tagEl.className = 'master-fx-tag';
+      tagEl.className = 'rack-title';
       tagEl.textContent = rowInfo.tag;
-      rowEl.appendChild(tagEl);
 
-      rowInfo.labels.forEach((kLbl, kIdx) => {
+      const pwrBtn = document.createElement('button');
+      pwrBtn.type = 'button';
+      pwrBtn.className = `rack-pwr-btn${fxObj.on ? ' on' : ''}`;
+      pwrBtn.textContent = fxObj.on ? 'ON' : 'OFF';
+      pwrBtn.title = `Accendi/Spegni ${rowInfo.tag}`;
+      pwrBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        ensureAudio();
+        fxObj.on = !fxObj.on;
+        updateMasterDsp();
+        renderMixerMasterPanel();
+        setLcd(`${rowInfo.tag}: ${fxObj.on ? 'ON' : 'OFF'}`);
+      });
+
+      ctrlHead.appendChild(tagEl);
+      ctrlHead.appendChild(pwrBtn);
+      unit.appendChild(ctrlHead);
+
+      rowInfo.labels.forEach((kLbl, slotIdx) => {
         const cell = document.createElement('div');
         cell.className = 'm-knob-cell';
 
         const knob = document.createElement('div');
         knob.className = 'm-knob';
-        const curVal = state.masterFx[rowInfo.key][kIdx] ?? 0.5;
+        const getVal = () => slotIdx === 0 ? fxObj.mix : (fxObj[rowInfo.arrayKey][slotIdx - 1] ?? 0.5);
+        const setVal = (v) => {
+          if (slotIdx === 0) fxObj.mix = v;
+          else fxObj[rowInfo.arrayKey][slotIdx - 1] = v;
+        };
+
+        const curVal = getVal();
         knob.style.transform = `rotate(${-135 + curVal * 270}deg)`;
 
         const lbl = document.createElement('span');
@@ -3162,12 +3657,12 @@ const SAMPLER_CONFIG = {
           ensureAudio();
           knob.setPointerCapture(e.pointerId);
           sy = e.clientY;
-          sv = state.masterFx[rowInfo.key][kIdx] ?? 0.5;
+          sv = getVal();
         });
         knob.addEventListener('pointermove', (e) => {
           if (!knob.hasPointerCapture(e.pointerId)) return;
           const nv = Math.max(0, Math.min(1, sv + (sy - e.clientY) / 85));
-          state.masterFx[rowInfo.key][kIdx] = nv;
+          setVal(nv);
           knob.style.transform = `rotate(${-135 + nv * 270}deg)`;
           updateMasterDsp();
           setLcd(`${rowInfo.tag} ${kLbl}: ${Math.round(nv * 100)}%`);
@@ -3175,25 +3670,46 @@ const SAMPLER_CONFIG = {
 
         cell.appendChild(knob);
         cell.appendChild(lbl);
-        rowEl.appendChild(cell);
+        unit.appendChild(cell);
       });
 
-      fxRowsBox.appendChild(rowEl);
+      const earR = document.createElement('div');
+      earR.className = 'rack-ear';
+      earR.innerHTML = '<span class="rack-screw"></span><span class="rack-screw"></span>';
+      unit.appendChild(earR);
+
+      rackBox.appendChild(unit);
     });
 
-    panel.appendChild(fadersBand);
-    panel.appendChild(fxRowsBox);
+    panel.appendChild(rackBox);
   }
 
   function setMixerMasterOpen(open) {
     state.mixerMasterOpen = Boolean(open);
     const btn = document.getElementById('btnMixerMaster');
-    const panel = document.getElementById('mixerMasterPanel');
+    const channelsMode = document.getElementById('mixerChannelsMode');
+    const masterPanel = document.getElementById('mixerMasterPanel');
+
     btn.classList.toggle('active', state.mixerMasterOpen);
     btn.setAttribute('aria-pressed', String(state.mixerMasterOpen));
-    panel.style.display = state.mixerMasterOpen ? 'flex' : 'none';
-    if (state.mixerMasterOpen) renderMixerMasterPanel();
-    setLcd(state.mixerMasterOpen ? 'MASTER BUS: G1-G4, L/R, EQ/CMP/LIM' : 'MASTER BUS CLOSED');
+
+    channelsMode.style.display = state.mixerMasterOpen ? 'none' : 'flex';
+    masterPanel.classList.toggle('active', state.mixerMasterOpen);
+
+    if (state.mixerMasterOpen) {
+      if (state.mixerEditTarget && state.mixerEditTarget.scope === 'pad') {
+        state.mixerEditTarget = null;
+      }
+      renderMixerMasterPanel();
+    } else {
+      if (state.mixerEditTarget && state.mixerEditTarget.scope === 'group') {
+        state.mixerEditTarget = null;
+      }
+      renderMixerStrips();
+    }
+    updateSidechainVisibility();
+    syncPadKnobsRow();
+    setLcd(state.mixerMasterOpen ? 'MASTER VIEW · G1-G4 + L/R + RACK' : 'CHANNELS VIEW · 12 CH + SPECTRUM');
   }
 
   document.getElementById('btnMixerMaster').addEventListener('click', (e) => {
@@ -3215,12 +3731,15 @@ const SAMPLER_CONFIG = {
       setMixerMasterOpen(false);
     } else {
       populateSidechainSelect();
-      renderMixerStrips();
-      if (state.mixerMasterOpen) renderMixerMasterPanel();
+      if (state.mixerMasterOpen) {
+        renderMixerMasterPanel();
+      } else {
+        renderMixerStrips();
+      }
     }
     updateSidechainVisibility();
     syncPadKnobsRow();
-    setLcd(state.mixerOpen ? 'MIXER VIEW · 12 CH + PAN + CLP/CMP' : 'PADS VIEW');
+    setLcd(state.mixerOpen ? 'MIXER VIEW · 12 CH + SPECTRUM' : 'PADS VIEW');
   }
 
   document.getElementById('btnMixerToggle').addEventListener('click', (e) => {
@@ -3366,26 +3885,28 @@ const SAMPLER_CONFIG = {
       setLcd(`SWING: ${Math.round(val * 100)}%`);
     }
 
-    const target = getActiveChannelEffectTarget();
+    const target = getActiveEffectTarget();
     if (target && target.type === 'clip') {
-      const cp = target.pad.clipParams;
-      const tag = `B${target.bankIdx + 1} P${target.padIdx + 1} CLP`;
-      if (name === 'pitch') { cp.ceiling = val; setLcd(`${tag} CEIL: ${Math.round(val * 100)}%`, target.padIdx, target.bankIdx); }
-      if (name === 'filter') { cp.drive = val; setLcd(`${tag} DRIVE: ${Math.round(val * 100)}%`, target.padIdx, target.bankIdx); }
-      if (name === 'decay') { cp.soft = val; setLcd(`${tag} SOFT: ${Math.round(val * 100)}%`, target.padIdx, target.bankIdx); }
-      if (name === 'sustain') { cp.mix = val; setLcd(`${tag} MIX: ${Math.round(val * 100)}%`, target.padIdx, target.bankIdx); }
-      if (name === 'delay') { cp.out = val; setLcd(`${tag} OUT: ${Math.round(val * 100)}%`, target.padIdx, target.bankIdx); }
+      const cp = target.item.clipParams;
+      const tag = `${target.label} CLP`;
+      if (name === 'pitch') { cp.ceiling = val; setLcd(`${tag} CEIL: ${Math.round(val * 100)}%`); }
+      if (name === 'filter') { cp.drive = val; setLcd(`${tag} DRIVE: ${Math.round(val * 100)}%`); }
+      if (name === 'decay') { cp.soft = val; setLcd(`${tag} SOFT: ${Math.round(val * 100)}%`); }
+      if (name === 'sustain') { cp.mix = val; setLcd(`${tag} MIX: ${Math.round(val * 100)}%`); }
+      if (name === 'delay') { cp.out = val; setLcd(`${tag} OUT: ${Math.round(val * 100)}%`); }
+      if (target.scope === 'group') updateMasterDsp();
       return;
     }
 
     if (target && target.type === 'comp') {
-      const cmp = target.pad.compParams;
-      const tag = `B${target.bankIdx + 1} P${target.padIdx + 1} CMP`;
-      if (name === 'pitch') { cmp.thresh = val; setLcd(`${tag} THRES: ${Math.round(-42 + val * 36)}dB`, target.padIdx, target.bankIdx); }
-      if (name === 'filter') { cmp.ratio = val; setLcd(`${tag} RATIO: ${(1.5 + val * 15).toFixed(1)}:1`, target.padIdx, target.bankIdx); }
-      if (name === 'decay') { cmp.attack = val; setLcd(`${tag} ATK: ${Math.round(3 + val * 80)}ms`, target.padIdx, target.bankIdx); }
-      if (name === 'sustain') { cmp.release = val; setLcd(`${tag} REL: ${Math.round(40 + val * 450)}ms`, target.padIdx, target.bankIdx); }
-      if (name === 'delay') { cmp.makeup = val; setLcd(`${tag} MAKEUP: ${Math.round(val * 100)}%`, target.padIdx, target.bankIdx); }
+      const cmp = target.item.compParams;
+      const tag = `${target.label} CMP`;
+      if (name === 'pitch') { cmp.thresh = val; setLcd(`${tag} THRES: ${Math.round(-42 + val * 36)}dB`); }
+      if (name === 'filter') { cmp.ratio = val; setLcd(`${tag} RATIO: ${(1.5 + val * 15).toFixed(1)}:1`); }
+      if (name === 'decay') { cmp.attack = val; setLcd(`${tag} ATK: ${Math.round(3 + val * 80)}ms`); }
+      if (name === 'sustain') { cmp.release = val; setLcd(`${tag} REL: ${Math.round(40 + val * 450)}ms`); }
+      if (name === 'delay') { cmp.makeup = val; setLcd(`${tag} MAKEUP: ${Math.round(val * 100)}%`); }
+      if (target.scope === 'group') updateMasterDsp();
       return;
     }
 
@@ -3531,6 +4052,9 @@ const SAMPLER_CONFIG = {
     offEqHigh.frequency.value = 5500;
     offEqHigh.gain.value = state.fx.eq.active ? (state.fx.eq.p3 - 0.5) * 24 : 0;
 
+    const offGroupBuses = buildGroupBusList(offline, offEqLow);
+    applyGroupBusParamsToList(offGroupBuses);
+
     const offBusSum = offline.createGain();
     offBusSum.gain.value = 1.0;
 
@@ -3551,29 +4075,41 @@ const SAMPLER_CONFIG = {
     const offRev = offline.createGain();
     offRev.gain.value = state.revSend;
 
+    const offRackIn = offline.createGain();
+    const offMEqDry = offline.createGain();
+    const offMEqWet = offline.createGain();
     const offMEq1 = offline.createBiquadFilter(); offMEq1.type = 'lowshelf'; offMEq1.frequency.value = 60;
     const offMEq2 = offline.createBiquadFilter(); offMEq2.type = 'peaking'; offMEq2.frequency.value = 280; offMEq2.Q.value = 1.0;
     const offMEq3 = offline.createBiquadFilter(); offMEq3.type = 'peaking'; offMEq3.frequency.value = 1800; offMEq3.Q.value = 1.0;
     const offMEq4 = offline.createBiquadFilter(); offMEq4.type = 'highshelf'; offMEq4.frequency.value = 8000;
-    offMEq1.gain.value = (state.masterFx.eq4[0] - 0.5) * 20;
-    offMEq2.gain.value = (state.masterFx.eq4[1] - 0.5) * 20;
-    offMEq3.gain.value = (state.masterFx.eq4[2] - 0.5) * 20;
-    offMEq4.gain.value = (state.masterFx.eq4[3] - 0.5) * 20;
+    const offEqSum = offline.createGain();
+    offRackIn.connect(offMEqDry);
+    offRackIn.connect(offMEq1); offMEq1.connect(offMEq2); offMEq2.connect(offMEq3); offMEq3.connect(offMEq4); offMEq4.connect(offMEqWet);
+    offMEqDry.connect(offEqSum); offMEqWet.connect(offEqSum);
 
+    const offMCompDry = offline.createGain();
+    const offMCompWet = offline.createGain();
     const offMComp = offline.createDynamicsCompressor();
-    offMComp.threshold.value = -40 + state.masterFx.comp4[0] * 36;
-    offMComp.ratio.value = 1.5 + state.masterFx.comp4[1] * 14.5;
-    offMComp.attack.value = 0.003 + state.masterFx.comp4[2] * 0.08;
-    offMComp.release.value = 0.04 + state.masterFx.comp4[3] * 0.45;
+    const offCompSum = offline.createGain();
+    offEqSum.connect(offMCompDry);
+    offEqSum.connect(offMComp); offMComp.connect(offMCompWet);
+    offMCompDry.connect(offCompSum); offMCompWet.connect(offCompSum);
 
     const offMLimShaper = offline.createWaveShaper();
     offMLimShaper.oversample = '4x';
     const offMLimDry = offline.createGain();
     const offMLimWet = offline.createGain();
-    const ceil = Math.max(0.15, state.masterFx.lim4[0]);
-    offMLimShaper.curve = makeClipperCurve(ceil, state.masterFx.lim4[1] * 0.75, 0.85);
-    offMLimDry.gain.value = (1 - state.masterFx.lim4[3]) * ceil;
-    offMLimWet.gain.value = state.masterFx.lim4[3] * ceil;
+    const offLimSum = offline.createGain();
+    offCompSum.connect(offMLimDry);
+    offCompSum.connect(offMLimShaper); offMLimShaper.connect(offMLimWet);
+    offMLimDry.connect(offLimSum); offMLimWet.connect(offLimSum);
+
+    applyMasterRackNodes({
+      eq1: offMEq1, eq2: offMEq2, eq3: offMEq3, eq4: offMEq4,
+      eqDry: offMEqDry, eqWet: offMEqWet,
+      comp: offMComp, compDry: offMCompDry, compWet: offMCompWet,
+      limShaper: offMLimShaper, limDry: offMLimDry, limWet: offMLimWet
+    }, 0);
 
     const out = offline.createGain();
     out.gain.value = state.masterVol;
@@ -3587,17 +4123,9 @@ const SAMPLER_CONFIG = {
     offConv.connect(offRev);
     offRev.connect(offFilter);
     offPadDelay.connect(offFilter);
+    offFilter.connect(offRackIn);
 
-    offFilter.connect(offMEq1);
-    offMEq1.connect(offMEq2);
-    offMEq2.connect(offMEq3);
-    offMEq3.connect(offMEq4);
-    offMEq4.connect(offMComp);
-    offMComp.connect(offMLimDry);
-    offMComp.connect(offMLimShaper);
-    offMLimShaper.connect(offMLimWet);
-    offMLimDry.connect(out);
-    offMLimWet.connect(out);
+    offLimSum.connect(out);
     out.connect(offline.destination);
 
     const recordedBars = Math.max(1, scene.bars || bars);
@@ -3632,7 +4160,9 @@ const SAMPLER_CONFIG = {
         source.connect(filter);
         filter.connect(gain);
 
-        buildPerPadVoiceChain(offline, pad, bankIdx, ev.padIdx, gain, offEqLow, offPadDelay, at);
+        const grpIdx = getGroupIndexForPad(ev.padIdx);
+        const destGrp = offGroupBuses[grpIdx] ? offGroupBuses[grpIdx].input : offEqLow;
+        buildPerPadVoiceChain(offline, pad, ev.padIdx, gain, destGrp, offPadDelay, at);
 
         const start = Math.min(pad.start, pad.end) * source.buffer.duration;
         const length = Math.max(.01, (Math.max(pad.start, pad.end) - Math.min(pad.start, pad.end)) * source.buffer.duration);
