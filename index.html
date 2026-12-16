@@ -917,15 +917,22 @@ const SAMPLER_CONFIG = {
       ctx.onstatechange = () => {
         if (ctx && ctx.state === 'suspended') resumeAudioFromGesture();
       };
-      // Sblocco WebKit aggiuntivo: breve sorgente digitale silenziosa,
-      // avviata subito e collegata direttamente all'uscita.
+      // Sblocco iOS/WebKit: una sorgente silenziosa ma sufficientemente lunga,
+      // avviata sincronicamente durante il gesto touch e collegata all'uscita.
+      // Un buffer di un solo campione può terminare prima che WebKit abiliti l'audio.
       try {
-        const unlockBuffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+        const unlockBuffer = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * 0.5)), ctx.sampleRate);
         const unlockSource = ctx.createBufferSource();
+        const unlockGain = ctx.createGain();
+        unlockGain.gain.value = 0;
         unlockSource.buffer = unlockBuffer;
-        unlockSource.connect(ctx.destination);
+        unlockSource.connect(unlockGain);
+        unlockGain.connect(ctx.destination);
+        unlockSource.onended = () => {
+          try { unlockSource.disconnect(); } catch (_) {}
+          try { unlockGain.disconnect(); } catch (_) {}
+        };
         unlockSource.start(0);
-        unlockSource.onended = () => { try { unlockSource.disconnect(); } catch (_) {} };
       } catch (_) {}
       resumeAudioFromGesture();
       setupMasterChain();
@@ -946,8 +953,15 @@ const SAMPLER_CONFIG = {
   // Primo gesto dell'utente: copriamo pointer, touch e click per iOS/WebKit.
   // I listener non riproducono suoni udibili, ma riattivano il motore audio.
   const unlockAudioOnGesture = () => {
-    ensureAudio();
+    const audio = ensureAudio();
     resumeAudioFromGesture();
+    // Secondo tentativo immediatamente dopo il dispatch del touch: alcuni WebKit
+    // aggiornano lo stato del contesto solo al termine del primo handler.
+    if (audio && audio.state !== 'running') {
+      requestAnimationFrame(() => {
+        if (ctx && ctx.state !== 'running') resumeAudioFromGesture();
+      });
+    }
   };
   document.addEventListener('pointerdown', unlockAudioOnGesture, { capture: true, passive: true });
   document.addEventListener('touchstart', unlockAudioOnGesture, { capture: true, passive: true });
