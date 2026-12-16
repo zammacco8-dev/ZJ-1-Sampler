@@ -1642,6 +1642,7 @@ const SAMPLER_CONFIG = {
       lastCountBeat: -1,
       lastSeqBeat: -1,
       lastCycle: -1,
+      lastProcessedBeat: -0.000001,
       recordingStartCycle: 0,
       takeCompletedCycle: -1,
       triggeredInCycle: new Set(),
@@ -1659,13 +1660,13 @@ const SAMPLER_CONFIG = {
   let mEqDry, mEqWet, mEq1, mEq2, mEq3, mEq4;
   let mCompDry, mCompWet, mComp;
   let mLimDry, mLimWet, mLimShaper;
-  let gaterGain, vinylDelayNode, vinylGain, convolver, revGain, padDelayNode, padDelayFb, masterAnalyser;
+  let gaterGain, vinylDelayNode, vinylFilterNode, vinylGain, convolver, revGain, padDelayNode, padDelayFb, masterAnalyser;
   let gaterTimer = null;
   let meterRafId = null;
   let meterPeakVal = 0;
   let meterPeakHoldUntil = 0;
   let meterClipHoldUntil = 0;
-  let vinylStopRaf = null;
+  let sidechainReleaseTimer = null;
 
   const SCREEN_THEMES = {
     green: { bg:'#182b18', fg:'#5cff5c', dim:'#2b5c2b', grid:'rgba(92,255,92,.06)', glow:'rgba(92,255,92,.45)', wave:'#5cff5c', waveBright:'#9dff9d' },
@@ -2007,8 +2008,13 @@ const SAMPLER_CONFIG = {
     compSum.connect(mLimShaper); mLimShaper.connect(mLimWet);
     mLimDry.connect(limSum); mLimWet.connect(limSum);
 
+    // Vinyl Brake is a post-mix effect. It must never alter pad sources or transport time.
     vinylDelayNode = ctx.createDelay(1.0);
     vinylDelayNode.delayTime.value = 0.002;
+    vinylFilterNode = ctx.createBiquadFilter();
+    vinylFilterNode.type = 'lowpass';
+    vinylFilterNode.frequency.value = 18000;
+    vinylFilterNode.Q.value = 0.707;
     vinylGain = ctx.createGain();
     vinylGain.gain.value = 1.0;
 
@@ -2038,7 +2044,8 @@ const SAMPLER_CONFIG = {
     masterFilterNode.connect(rackIn);
 
     limSum.connect(vinylDelayNode);
-    vinylDelayNode.connect(vinylGain);
+    vinylDelayNode.connect(vinylFilterNode);
+    vinylFilterNode.connect(vinylGain);
     vinylGain.connect(masterGain);
     masterGain.connect(masterAnalyser);
     masterGain.connect(masterSplitter);
@@ -2513,7 +2520,7 @@ const SAMPLER_CONFIG = {
   }
 
   function playMetronomeClick(accent = false) {
-    ensureAudio();
+    if (!ensureAudio() || !masterGain) return;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     const now = ctx.currentTime;
@@ -2528,72 +2535,34 @@ const SAMPLER_CONFIG = {
   }
 
   function applyMasterVinylBrake(active) {
-    if (!ctx || !masterFilterNode || !vinylDelayNode || !vinylGain) return;
-    if (vinylStopRaf) {
-      cancelAnimationFrame(vinylStopRaf);
-      vinylStopRaf = null;
-    }
+    if (!ctx || !vinylDelayNode || !vinylFilterNode || !vinylGain) return;
     const now = ctx.currentTime;
-    const baseFilterFreq = 120 * Math.pow(160, state.masterFilter);
-    const stopDurationSec = 0.25 + state.fx.vinyl.p1 * 1.15;
+    const duration = 0.25 + Math.max(0, Math.min(1, state.fx.vinyl.p1)) * 1.15;
 
-    if (active) {
-      const startMs = performance.now();
-      const voices = [];
-      state.banks.forEach((bank) => {
-        bank.forEach((pad) => {
-          if (pad.activeVoice) {
-            const st = (pad.pitch - 0.5) * 24;
-            voices.push({
-              src: pad.activeVoice.src,
-              initialRate: Math.max(0.001, pad.activeVoice.src.playbackRate.value || Math.pow(2, st / 12))
-            });
-          }
-        });
-      });
+    // Cancel previous automation before scheduling a new gesture. This keeps the
+    // AudioParam event queues bounded even after hundreds of brake presses.
+    vinylFilterNode.frequency.cancelScheduledValues(now);
+    vinylGain.gain.cancelScheduledValues(now);
+    vinylDelayNode.delayTime.cancelScheduledValues(now);
 
-      const stepBrake = (tNow) => {
-        const elapsedSec = (tNow - startMs) / 1000;
-        const progress = Math.min(1, elapsedSec / stopDurationSec);
-        const factor = Math.pow(1 - progress, 2.2);
-        const curTime = ctx.currentTime;
-
-        voices.forEach((v) => {
-          try {
-            v.src.playbackRate.setValueAtTime(Math.max(0.0001, v.initialRate * factor), curTime);
-          } catch (_) {}
-        });
-
-        masterFilterNode.frequency.setValueAtTime(Math.max(35, baseFilterFreq * factor), curTime);
-        vinylGain.gain.setValueAtTime(Math.max(0.0001, factor), curTime);
-        vinylDelayNode.delayTime.setValueAtTime(0.002 + progress * 0.08, curTime);
-
-        if (progress < 1 && state.fx.vinyl.active) {
-          vinylStopRaf = requestAnimationFrame(stepBrake);
-        } else if (state.fx.vinyl.active) {
-          voices.forEach((v) => {
-            try { v.src.playbackRate.setValueAtTime(0.0001, ctx.currentTime); } catch (_) {}
-          });
-          vinylGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-        }
-      };
-      vinylStopRaf = requestAnimationFrame(stepBrake);
-    } else {
-      masterFilterNode.frequency.setTargetAtTime(baseFilterFreq, now, 0.06);
-      vinylDelayNode.delayTime.setTargetAtTime(0.002, now, 0.06);
-      vinylGain.gain.setTargetAtTime(1.0, now, 0.06);
-      state.banks.forEach((bank) => {
-        bank.forEach((pad) => {
-          if (pad.activeVoice) {
-            const st = (pad.pitch - 0.5) * 24;
-            const normalRate = Math.pow(2, st / 12);
-            try {
-              pad.activeVoice.src.playbackRate.setTargetAtTime(normalRate, now, 0.06);
-            } catch (_) {}
-          }
-        });
-      });
+    if (!active) {
+      vinylFilterNode.frequency.setTargetAtTime(18000, now, 0.055);
+      vinylGain.gain.setTargetAtTime(1, now, 0.055);
+      vinylDelayNode.delayTime.setTargetAtTime(0.002, now, 0.055);
+      return;
     }
+
+    const initialCutoff = Math.max(1800, 18000 * (1 - state.fx.vinyl.p2 * 0.72));
+    const targetDelay = 0.027 + Math.max(0, Math.min(1, state.fx.vinyl.p3)) * 0.055;
+    vinylFilterNode.frequency.setValueAtTime(initialCutoff, now);
+    vinylFilterNode.frequency.linearRampToValueAtTime(180, now + duration);
+    vinylGain.gain.setValueAtTime(Math.max(0.035, vinylGain.gain.value || 1), now);
+    vinylGain.gain.linearRampToValueAtTime(0.035, now + duration);
+    vinylDelayNode.delayTime.setValueAtTime(Math.max(0.002, vinylDelayNode.delayTime.value || 0.002), now);
+    vinylDelayNode.delayTime.linearRampToValueAtTime(targetDelay, now + duration);
+
+    // Shape the initial tone independently from the dry/master filter path.
+    vinylFilterNode.frequency.setValueAtTime(initialCutoff, now);
   }
 
   function refreshActiveVoicesGain() {
@@ -2621,10 +2590,8 @@ const SAMPLER_CONFIG = {
       applyGroupBusParamsToList(groupBusNodes);
     }
 
-    if (!state.fx.vinyl.active) {
-      const baseFreq = 120 * Math.pow(160, state.masterFilter);
-      masterFilterNode.frequency.setTargetAtTime(baseFreq, now, 0.015);
-    }
+    const baseFreq = 120 * Math.pow(160, state.masterFilter);
+    masterFilterNode.frequency.setTargetAtTime(baseFreq, now, 0.015);
     revGain.gain.value = state.revSend;
     if (padDelayNode) padDelayNode.delayTime.value = (60 / state.bpm) * 0.75;
     if (padDelayFb) padDelayFb.gain.value = 0.35;
@@ -2688,7 +2655,9 @@ const SAMPLER_CONFIG = {
     state.sidechainDuckAmt = amt;
     refreshActiveVoicesGain();
     const relSec = 0.05 + relVal * 0.35;
-    setTimeout(() => {
+    if (sidechainReleaseTimer) clearTimeout(sidechainReleaseTimer);
+    sidechainReleaseTimer = setTimeout(() => {
+      sidechainReleaseTimer = null;
       state.sidechainDuckAmt = 0;
       refreshActiveVoicesGain();
     }, relSec * 1000);
@@ -2765,6 +2734,12 @@ const SAMPLER_CONFIG = {
     }
 
     if (!fromSeq && state.seq.recording && !state.seq.countingIn) {
+      if (state.seq.lastTickTime) {
+        const hitNow = performance.now();
+        const hitDelta = Math.max(0, (hitNow - state.seq.lastTickTime) / 1000);
+        state.seq.beatPosition += hitDelta * state.bpm / 60;
+        state.seq.lastTickTime = hitNow;
+      }
       const maxBeats = LOOP_BAR_OPTIONS[state.seq.barsIdx] * 4;
       const beatPos = state.seq.beatPosition % maxBeats;
       const isOverdubCycle = state.seq.takeCompletedCycle >= 0 && Math.floor(state.seq.beatPosition / maxBeats) > state.seq.takeCompletedCycle;
@@ -2795,7 +2770,7 @@ const SAMPLER_CONFIG = {
     src.buffer = p.buffer;
     const semitones = (p.pitch - 0.5) * 24;
     const baseRate = Math.pow(2, semitones / 12);
-    src.playbackRate.value = state.fx.vinyl.active ? 0.0001 : baseRate;
+    src.playbackRate.value = baseRate;
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
@@ -2830,12 +2805,17 @@ const SAMPLER_CONFIG = {
   function applyQuantization(onlyNewTake = false) {
     const qDiv = QUANT_OPTIONS[state.seq.quantIdx];
     const maxBeats = LOOP_BAR_OPTIONS[state.seq.barsIdx] * 4;
+    const validEvents = state.seq.rawEvents.filter(ev =>
+      ev && Number.isInteger(ev.padIdx) && ev.padIdx >= 0 && ev.padIdx < 12 &&
+      Number.isInteger(ev.bankIdx ?? 0) && (ev.bankIdx ?? 0) >= 0 && (ev.bankIdx ?? 0) < state.banks.length &&
+      Number.isFinite(ev.beatOffset) && ev.beatOffset >= 0
+    );
     if (qDiv === 0) {
-      state.seq.events = state.seq.rawEvents.map(ev => ({ ...ev }));
+      state.seq.events = validEvents.map(ev => ({ ...ev, bankIdx: ev.bankIdx ?? 0 }));
       return;
     }
     const stepBeats = 4 / qDiv;
-    state.seq.events = state.seq.rawEvents.map(ev => {
+    state.seq.events = validEvents.map(ev => {
       if (onlyNewTake && !ev.newTake) {
         return { ...ev };
       }
@@ -2857,12 +2837,16 @@ const SAMPLER_CONFIG = {
     if (state.seq.rafId) cancelAnimationFrame(state.seq.rafId);
     state.seq.lastCycle = -1;
     state.seq.lastSeqBeat = -1;
+    state.seq.lastProcessedBeat = -0.000001;
     state.seq.lastCountBeat = -1;
     state.seq.lastDisplayBeat = -1;
     state.seq.triggeredInCycle.clear();
 
     const tick = (now) => {
-      if (!state.seq.playing && !state.seq.recording && !state.seq.countingIn) return;
+      if (!state.seq.playing && !state.seq.recording && !state.seq.countingIn) {
+        state.seq.rafId = null;
+        return;
+      }
 
       if (state.seq.countingIn) {
         if (!state.seq.countInLastTickTime) state.seq.countInLastTickTime = now;
@@ -2891,6 +2875,7 @@ const SAMPLER_CONFIG = {
           state.seq.lastTickTime = now;
           state.seq.lastCycle = -1;
           state.seq.lastSeqBeat = -1;
+          state.seq.lastProcessedBeat = -0.000001;
           state.seq.triggeredInCycle.clear();
           updateTransportUI();
           setLcd(`REC... MAX ${LOOP_BAR_OPTIONS[state.seq.barsIdx]} BARS`);
@@ -2953,15 +2938,27 @@ const SAMPLER_CONFIG = {
       }
 
       if (state.seq.playing) {
-        state.seq.events.forEach((ev, idx) => {
-          const swungBeat = getSwungBeatOffset(ev.beatOffset, state.swing) % maxBeats;
-          if (swungBeat < maxBeats && !state.seq.triggeredInCycle.has(idx)) {
-            if (posInLoop >= swungBeat && posInLoop - swungBeat < 0.25) {
-              state.seq.triggeredInCycle.add(idx);
+        // Dispatch every event whose beat was crossed since the previous animation frame.
+        // Unlike a narrow positional window, this survives dropped/backgrounded frames.
+        const previousBeat = Number.isFinite(state.seq.lastProcessedBeat)
+          ? state.seq.lastProcessedBeat
+          : Math.max(-0.000001, elapsedBeats - 0.25);
+        const safePrevious = Math.min(previousBeat, elapsedBeats);
+        const firstCycle = Math.max(0, Math.floor(safePrevious / maxBeats));
+        const lastCycleToCheck = Math.floor(elapsedBeats / maxBeats);
+        // Avoid a burst of stale notes after a long tab suspension: resume at the current cycle.
+        const cycleStart = Math.max(firstCycle, lastCycleToCheck - 1);
+        for (let cycle = cycleStart; cycle <= lastCycleToCheck; cycle++) {
+          const cycleBase = cycle * maxBeats;
+          state.seq.events.forEach((ev) => {
+            const beatInLoop = ((getSwungBeatOffset(ev.beatOffset, state.swing) % maxBeats) + maxBeats) % maxBeats;
+            const absoluteBeat = cycleBase + beatInLoop;
+            if (absoluteBeat > safePrevious && absoluteBeat <= elapsedBeats + 1e-7) {
               triggerPad(ev.padIdx, true, ev.bankIdx ?? 0);
             }
-          }
-        });
+          });
+        }
+        state.seq.lastProcessedBeat = elapsedBeats;
       }
 
       state.seq.rafId = requestAnimationFrame(tick);
@@ -2971,7 +2968,15 @@ const SAMPLER_CONFIG = {
   }
 
   function startPlay() {
-    ensureAudio();
+    if (!ensureAudio()) return;
+    if (state.seq.countingIn) {
+      setLcd('COUNT-IN IN PROGRESS');
+      return;
+    }
+    if (state.seq.playing) {
+      setLcd('SEQUENCER ALREADY PLAYING');
+      return;
+    }
 
     if (state.seq.armed) {
       state.seq.countingIn = true;
@@ -3137,6 +3142,10 @@ const SAMPLER_CONFIG = {
 
   document.getElementById('btnLoopLen').addEventListener('click', (e) => {
     e.stopPropagation();
+    if (state.seq.playing || state.seq.recording || state.seq.recordingPending || state.seq.countingIn) {
+      setLcd('STOP SEQUENCER BEFORE LOOP CHANGE');
+      return;
+    }
     state.seq.barsIdx = (state.seq.barsIdx + 1) % LOOP_BAR_OPTIONS.length;
     const bars = LOOP_BAR_OPTIONS[state.seq.barsIdx];
     document.getElementById('btnLoopLen').textContent = `${bars}B`;
@@ -3826,6 +3835,7 @@ const SAMPLER_CONFIG = {
 
     div.addEventListener('pointerup', release);
     div.addEventListener('pointercancel', release);
+    div.addEventListener('lostpointercapture', release);
     padsGrid.appendChild(div);
   });
 
@@ -3963,6 +3973,7 @@ const SAMPLER_CONFIG = {
         updateMasterDsp();
         setLcd(`${key.toUpperCase()} ${state.fx[key].active ? 'ON' : 'OFF'}`);
       } else {
+        if (state.fx[key].active) return;
         btn.setPointerCapture(e.pointerId);
         state.fx[key].active = true;
         btn.classList.add('active');
@@ -3992,6 +4003,9 @@ const SAMPLER_CONFIG = {
       };
       btn.addEventListener('pointerup', off);
       btn.addEventListener('pointercancel', off);
+      btn.addEventListener('lostpointercapture', off);
+      window.addEventListener('blur', off);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) off(); });
     }
   });
 
