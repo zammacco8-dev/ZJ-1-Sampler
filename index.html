@@ -1033,12 +1033,19 @@
 
   .mixer-master-panel.active {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    /* MASTER disposto in tre fasce verticali a tutta larghezza:
+       visualizzatori sopra, fader al centro, rack in basso. */
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 1.8fr);
+    align-content: stretch;
+    gap: 5px;
   }
 
   .master-visual-band,
   .master-faders-band,
   .master-rack {
+    grid-column: 1;
+    width: 100%;
     min-width: 0;
     min-height: 0;
     height: 100%;
@@ -1139,6 +1146,7 @@
 
   /* Rack 19" Style per i 3 effetti Master con ON/OFF + MIX + 4 parametri */
   .master-rack {
+    grid-column: 1;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: repeat(3, minmax(0, 1fr));
