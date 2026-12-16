@@ -1139,11 +1139,14 @@
 
   /* Rack 19" Style per i 3 effetti Master con ON/OFF + MIX + 4 parametri */
   .master-rack {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    align-content: stretch;
     gap: 4px;
-    overflow: auto;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
     background: #0a0b0d;
     border: 1px solid #2d313a;
     border-radius: 5px;
@@ -1152,7 +1155,11 @@
 
   .rack-unit {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-column: 1;
+    grid-row: auto;
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     grid-template-rows: auto 1fr;
     align-items: center;
     gap: 4px;
@@ -1178,8 +1185,7 @@
     min-width: 0;
   }
 
-  .rack-unit .m-knob-cell:first-of-type { grid-column: 1; }
-  .rack-unit { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .rack-unit .m-knob-cell:first-of-type { grid-column: auto; }
   .rack-unit .rack-ctrl-head { grid-column: 1 / -1; }
   .rack-unit .m-knob { flex-shrink: 0; }
 
