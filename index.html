@@ -997,17 +997,25 @@
 
   .mx-mini-btn {
     width: 100%;
+    aspect-ratio: 1 / 1;
+    min-height: 20px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     background: #1c1e23;
     border: 1px solid #32353d;
-    border-radius: 2px;
+    border-radius: 3px;
     color: var(--muted);
     font-family: inherit;
-    font-size: 5px;
-    font-weight: 700;
-    padding: 1px 0;
+    font-size: 6px;
+    font-weight: 800;
     line-height: 1;
     cursor: pointer;
     text-align: center;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
   }
 
   .mx-mini-btn.on {
@@ -1140,8 +1148,12 @@
   }
 
   .grp-fx-btns .mx-mini-btn {
-    font-size: 5px;
-    padding: 1.5px 0;
+    width: 100%;
+    min-width: 20px;
+    min-height: 20px;
+    aspect-ratio: 1 / 1;
+    font-size: 6px;
+    padding: 0;
   }
 
   /* Rack 19" Style per i 3 effetti Master con ON/OFF + MIX + 4 parametri */
@@ -3432,12 +3444,8 @@ const SAMPLER_CONFIG = {
       clipBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         ensureAudio();
-        if (isSelectedClip) {
-          pad.clipOn = !pad.clipOn;
-        } else {
-          state.mixerEditTarget = { scope: 'pad', type: 'clip', bankIdx: state.activeBank, padIdx: idx };
-          if (!pad.clipOn) pad.clipOn = true;
-        }
+        state.mixerEditTarget = { scope: 'pad', type: 'clip', bankIdx: state.activeBank, padIdx: idx };
+        pad.clipOn = !pad.clipOn;
         updateSidechainVisibility();
         renderMixerStrips();
         syncPadKnobsRow();
@@ -3455,12 +3463,8 @@ const SAMPLER_CONFIG = {
       compBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         ensureAudio();
-        if (isSelectedComp) {
-          pad.compOn = !pad.compOn;
-        } else {
-          state.mixerEditTarget = { scope: 'pad', type: 'comp', bankIdx: state.activeBank, padIdx: idx };
-          if (!pad.compOn) pad.compOn = true;
-        }
+        state.mixerEditTarget = { scope: 'pad', type: 'comp', bankIdx: state.activeBank, padIdx: idx };
+        pad.compOn = !pad.compOn;
         updateSidechainVisibility();
         renderMixerStrips();
         syncPadKnobsRow();
@@ -3559,12 +3563,8 @@ const SAMPLER_CONFIG = {
       clpBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         ensureAudio();
-        if (isGrpClipSel) {
-          gfx.clipOn = !gfx.clipOn;
-        } else {
-          state.mixerEditTarget = { scope: 'group', type: 'clip', groupIdx: gIdx };
-          if (!gfx.clipOn) gfx.clipOn = true;
-        }
+        state.mixerEditTarget = { scope: 'group', type: 'clip', groupIdx: gIdx };
+        gfx.clipOn = !gfx.clipOn;
         updateMasterDsp();
         updateSidechainVisibility();
         renderMixerMasterPanel();
@@ -3583,12 +3583,8 @@ const SAMPLER_CONFIG = {
       cmpBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         ensureAudio();
-        if (isGrpCompSel) {
-          gfx.compOn = !gfx.compOn;
-        } else {
-          state.mixerEditTarget = { scope: 'group', type: 'comp', groupIdx: gIdx };
-          if (!gfx.compOn) gfx.compOn = true;
-        }
+        state.mixerEditTarget = { scope: 'group', type: 'comp', groupIdx: gIdx };
+        gfx.compOn = !gfx.compOn;
         updateMasterDsp();
         updateSidechainVisibility();
         renderMixerMasterPanel();
