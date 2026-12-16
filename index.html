@@ -1374,6 +1374,44 @@
     .rack-unit .m-knob { width:17px; }
   }
 
+
+  .main-deck.mixer-only { grid-template-columns: minmax(0,1fr); gap: 0; }
+  .main-deck.mixer-only > .left-col,
+  .main-deck.mixer-only > .right-col { display:none; }
+  .main-deck.mixer-only .mixer-view { border:0; background:transparent; padding:0; }
+  .main-deck.mixer-only .mixer-top-bar,
+  .main-deck.mixer-only .mixer-channels-mode { display:none !important; }
+  .main-deck.mixer-only .mixer-master-panel { display:grid !important; }
+  .main-deck.mixer-only .mixer-master-panel.active { height:100%; }
+  .info-overlay {
+    position:fixed; inset:0; z-index:1000010; display:none; align-items:center;
+    justify-content:center; padding:22px; background:rgba(0,0,0,.68);
+    backdrop-filter:blur(7px); -webkit-backdrop-filter:blur(7px);
+    font-family:'Courier New',Courier,monospace;
+  }
+  .info-overlay.open { display:flex; }
+  .info-panel {
+    width:min(360px,100%); max-height:85dvh; overflow:auto;
+    padding:16px; border:1px solid var(--lcd-fg); border-radius:7px;
+    background:linear-gradient(180deg,#172018,#090d09); color:var(--lcd-fg);
+    box-shadow:0 0 22px var(--lcd-glow); text-shadow:0 0 4px var(--lcd-glow);
+    font-size:10px; line-height:1.55;
+  }
+  .info-head { display:flex; align-items:center; justify-content:space-between;
+    margin-bottom:10px; font-size:13px; letter-spacing:1px; }
+  .info-close { border:1px solid var(--lcd-fg); color:var(--lcd-fg);
+    background:transparent; font: bold 12px 'Courier New',monospace; padding:3px 7px; }
+  .info-panel h3 { margin:10px 0 3px; font-size:10px; color:var(--lcd-wave-bright); }
+  .info-panel p { margin:3px 0; }
+  .info-credit { margin-top:14px !important; padding-top:8px;
+    border-top:1px solid var(--lcd-dim); color:var(--lcd-wave-bright); }
+  #btnInfo { min-width:15px; font-weight:900; }
+  .stutter-rate {
+    width:100%; min-width:0; background:#0d0f12; color:var(--lcd-fg);
+    border:1px solid #454952; border-radius:2px; font:6px 'Courier New',monospace;
+    padding:1px; text-align:center;
+  }
+
   #zjStartScreen {
     position: fixed; inset: 0; z-index: 1000000;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -1442,6 +1480,7 @@
         <button class="lcd-btn" id="btnChoke" title="CHOKE: i pad dello stesso gruppo nello stesso banco si interrompono a vicenda">CHOKE OFF</button>
         <button class="lcd-btn" id="btnLoopLen" title="Lunghezza loop (battute)">4B</button>
         <button class="lcd-btn" id="btnExport" title="Esporta le scene in MP3">EXP</button>
+        <button class="lcd-btn" id="btnInfo" title="Istruzioni" aria-label="Informazioni">INFO</button>
         <button class="lcd-btn lcd-fullscreen-btn" id="btnFullscreen" title="Schermo intero" aria-label="Attiva schermo intero" aria-pressed="false">⛶</button>
         <span id="lcdBpm">92</span>
       </div>
@@ -1512,9 +1551,15 @@
   </div>
 
   <div class="fx-row">
-    <button class="fx-btn" data-fx="gater" data-mode="momentary">
+    <button class="fx-btn" data-fx="stutter" data-mode="momentary">
       <span class="led"></span>
-      <span>GATER</span>
+      <span>STUTTER</span>
+      <select class="stutter-rate" id="stutterRate" aria-label="Divisione stutter">
+        <option value="0.5">1/2</option><option value="0.25">1/4</option>
+        <option value="1" selected>1</option><option value="2">2</option>
+        <option value="4">4</option><option value="8">8</option>
+        <option value="16">16</option><option value="32">32</option>
+      </select>
     </button>
     <button class="fx-btn" data-fx="vinyl" data-mode="momentary">
       <span class="led"></span>
@@ -1522,7 +1567,7 @@
     </button>
     <button class="fx-btn" id="btnMixerToggle" type="button">
       <span class="led"></span>
-      <span>MIXER</span>
+      <span>MASTER BUS</span>
     </button>
   </div>
 
@@ -1563,7 +1608,7 @@
           <span>SC</span>
           <select class="mixer-sc-select" id="mixerSidechainSelect" aria-label="Sidechain source pad"></select>
         </div>
-        <button class="mixer-master-btn" id="btnMixerMaster" type="button" aria-pressed="false">MASTER</button>
+        <button class="mixer-master-btn" id="btnMixerMaster" type="button" aria-pressed="false">MASTER BUS</button>
       </div>
 
       <div class="mixer-channels-mode" id="mixerChannelsMode">
@@ -1616,6 +1661,18 @@
       </div>
     </div>
   </div>
+</div>
+
+<div class="info-overlay" id="infoOverlay" aria-hidden="true">
+  <section class="info-panel" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+    <div class="info-head"><strong id="infoTitle">ZJ-1 / INFO</strong><button class="info-close" id="infoClose" type="button">[X]</button></div>
+    <h3>PAD & BANK</h3><p>Tocca un pad per suonarlo. Usa BNK e SCN sul display per cambiare banco e scena.</p>
+    <h3>KNOBS</h3><p>Trascina in verticale per regolare. Movimenti piccoli = regolazioni fini. PITCH cambia l'intonazione in semitoni.</p>
+    <h3>SEQUENCER</h3><p>REC registra, PLAY avvia, STOP ferma. LOOP attiva la ripetizione. BPM regola il tempo.</p>
+    <h3>STUTTER</h3><p>Tieni premuto STUTTER per ripetere il pad selezionato. Scegli la divisione ritmica dal menu (da 1/2 e 1/4 fino a 32).</p>
+    <h3>MASTER BUS</h3><p>Apri MASTER BUS per accedere a livelli, gruppi, uscita L/R ed effetti master.</p>
+    <p class="info-credit">ZJ-1 SAMPLER — L'HO SVILUPPATO IO.</p>
+  </section>
 </div>
 
 <div class="export-overlay" id="exportOverlay" aria-hidden="true">
@@ -1724,7 +1781,7 @@ const SAMPLER_CONFIG = {
     activeFxFocus: 'eq',
     fx: {
       eq: { active: false, p1: 0.5, p2: 0.5, p3: 0.5, labels: ['LOW', 'MID', 'HIGH'] },
-      gater: { active: false, p1: 0.0, p2: 0.0, p3: 0.0, labels: ['RATE', 'DEPTH', 'SHAPE'] },
+      stutter: { active: false, p1: 0.0, p2: 0.0, p3: 0.0, labels: ['RATE', 'DEPTH', 'SHAPE'] },
       vinyl: { active: false, p1: 0.0, p2: 0.0, p3: 0.0, labels: ['BRAKE', 'WOW', 'NOISE'] }
     },
     revSend: 0.0,
@@ -1772,7 +1829,7 @@ const SAMPLER_CONFIG = {
   let mCompDry, mCompWet, mComp;
   let mLimDry, mLimWet, mLimShaper;
   let gaterGain, vinylDelayNode, vinylFilterNode, vinylGain, convolver, revGain, padDelayNode, padDelayFb, masterAnalyser;
-  let gaterTimer = null;
+  let stutterTimer = null;
   let meterRafId = null;
   let meterPeakVal = 0;
   let meterPeakHoldUntil = 0;
@@ -2720,29 +2777,16 @@ const SAMPLER_CONFIG = {
     refreshActiveVoicesGain();
   }
 
-  function startGater() {
-    if (gaterTimer) clearTimeout(gaterTimer);
-    let open = true;
-
-    const scheduleStep = () => {
-      if (!state.fx.gater.active || !ctx || !gaterGain) {
-        if (ctx && gaterGain) gaterGain.gain.setTargetAtTime(1.0, ctx.currentTime, 0.01);
-        gaterTimer = null;
-        return;
-      }
-      const rateIdx = Math.min(3, Math.floor(state.fx.gater.p1 * 4));
-      const divsPerBeat = [1, 2, 4, 8][rateIdx];
-      const stepMs = (60000 / state.bpm) / divsPerBeat;
-      const depth = Math.max(0.0, Math.min(0.98, state.fx.gater.p2 || 0.0));
-      const floor = 1.0 - depth;
-      const smooth = Math.max(0.003, (state.fx.gater.p3 || 0.0) * 0.04);
-
-      open = !open;
-      gaterGain.gain.setTargetAtTime(open ? 1.0 : floor, ctx.currentTime, smooth);
-      gaterTimer = setTimeout(scheduleStep, stepMs);
+  function startStutter() {
+    if (stutterTimer) clearInterval(stutterTimer);
+    const rate = Number(document.getElementById('stutterRate')?.value || 1);
+    const intervalMs = Math.max(12, (60000 / state.bpm) * rate);
+    const repeat = () => {
+      if (!state.fx.stutter.active) return;
+      triggerPad(state.selectedPad, true, state.activeBank);
     };
-
-    scheduleStep();
+    repeat();
+    stutterTimer = setInterval(repeat, intervalMs);
   }
 
   function getSwungBeatOffset(beatOffset, swingAmount) {
@@ -3768,7 +3812,7 @@ const SAMPLER_CONFIG = {
         });
         knob.addEventListener('pointermove', (e) => {
           if (!knob.hasPointerCapture(e.pointerId)) return;
-          const nv = Math.max(0, Math.min(1, sv + (sy - e.clientY) / 85));
+          const nv = Math.max(0, Math.min(1, sv + (sy - e.clientY) / (e.shiftKey ? 1500 : 360)));
           setVal(nv);
           knob.style.transform = `rotate(${-135 + nv * 270}deg)`;
           updateMasterDsp();
@@ -3822,7 +3866,7 @@ const SAMPLER_CONFIG = {
   document.getElementById('btnMixerMaster').addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
-    setMixerMasterOpen(!state.mixerMasterOpen);
+    setMixerMasterOpen(true);
   });
 
   function setMixerOpen(open) {
@@ -3833,6 +3877,13 @@ const SAMPLER_CONFIG = {
     padsEl.classList.toggle('hidden', state.mixerOpen);
     mixerEl.classList.toggle('active', state.mixerOpen);
     toggleBtn.classList.toggle('active', state.mixerOpen);
+    document.querySelector('.main-deck').classList.toggle('mixer-only', state.mixerOpen);
+    if (state.mixerOpen) {
+      state.mixerMasterOpen = true;
+      document.getElementById('mixerChannelsMode').style.display = 'none';
+      document.getElementById('mixerMasterPanel').classList.add('active');
+      renderMixerMasterPanel();
+    }
     if (!state.mixerOpen) {
       state.mixerEditTarget = null;
       setMixerMasterOpen(false);
@@ -3852,6 +3903,24 @@ const SAMPLER_CONFIG = {
   document.getElementById('btnMixerToggle').addEventListener('click', (e) => {
     e.preventDefault();
     setMixerOpen(!state.mixerOpen);
+  });
+
+
+
+  const infoOverlay = document.getElementById('infoOverlay');
+  const openInfo = () => { infoOverlay.classList.add('open'); infoOverlay.setAttribute('aria-hidden','false'); };
+  const closeInfo = () => { infoOverlay.classList.remove('open'); infoOverlay.setAttribute('aria-hidden','true'); };
+  document.getElementById('btnInfo').addEventListener('click', openInfo);
+  document.getElementById('infoClose').addEventListener('click', closeInfo);
+  infoOverlay.addEventListener('click', (e) => { if (e.target === infoOverlay) closeInfo(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeInfo(); });
+  document.getElementById('stutterRate').addEventListener('pointerdown', (e) => e.stopPropagation());
+  document.getElementById('stutterRate').addEventListener('click', (e) => e.stopPropagation());
+  document.getElementById('stutterRate').addEventListener('pointerdown', (e) => e.stopPropagation());
+  document.getElementById('stutterRate').addEventListener('click', (e) => e.stopPropagation());
+  document.getElementById('stutterRate').addEventListener('change', () => {
+    if (state.fx.stutter.active) startStutter();
+    setLcd(`STUTTER RATE: ${document.getElementById('stutterRate').selectedOptions[0].textContent}`);
   });
 
   const padsGrid = document.getElementById('padsGrid');
@@ -3966,7 +4035,8 @@ const SAMPLER_CONFIG = {
 
     knob.addEventListener('pointermove', (e) => {
       if (!knob.hasPointerCapture(e.pointerId)) return;
-      const delta = (startY - e.clientY) / 110;
+      const precision = e.shiftKey ? 1800 : 420;
+      const delta = (startY - e.clientY) / precision;
       const val = Math.max(0, Math.min(1, startVal + delta));
       setKnobVisual(knob.dataset.knob, val);
       handleKnobChange(knob.dataset.knob, val);
@@ -4020,9 +4090,9 @@ const SAMPLER_CONFIG = {
 
     if (name === 'pitch') {
       p.pitch = val;
-      const st = Math.round((val - 0.5) * 24);
-      if (p.activeVoice && ctx) p.activeVoice.src.playbackRate.value = Math.pow(2, st / 12);
-      setLcd(`PITCH: ${st > 0 ? '+' : ''}${st} ST`);
+      const st = (val - 0.5) * 24;
+      if (p.activeVoice && ctx) p.activeVoice.src.playbackRate.setTargetAtTime(Math.pow(2, st / 12), ctx.currentTime, 0.012);
+      setLcd(`PITCH: ${st > 0 ? '+' : ''}${st.toFixed(2)} ST`);
     }
     if (name === 'filter') {
       p.filter = val;
@@ -4075,7 +4145,7 @@ const SAMPLER_CONFIG = {
         btn.setPointerCapture(e.pointerId);
         state.fx[key].active = true;
         btn.classList.add('active');
-        if (key === 'gater') startGater();
+        if (key === 'stutter') startStutter();
         if (key === 'vinyl') {
           updateMasterDsp();
           applyMasterVinylBrake(true);
@@ -4089,9 +4159,8 @@ const SAMPLER_CONFIG = {
         if (!state.fx[key].active) return;
         state.fx[key].active = false;
         btn.classList.remove('active');
-        if (key === 'gater') {
-          if (gaterTimer) { clearTimeout(gaterTimer); gaterTimer = null; }
-          if (ctx && gaterGain) gaterGain.gain.setTargetAtTime(1.0, ctx.currentTime, 0.01);
+        if (key === 'stutter') {
+          if (stutterTimer) { clearInterval(stutterTimer); stutterTimer = null; }
         }
         if (key === 'vinyl') {
           updateMasterDsp();
