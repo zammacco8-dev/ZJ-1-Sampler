@@ -2512,6 +2512,12 @@ const SAMPLER_CONFIG = {
     fullscreenButton.textContent = active ? '×' : '⛶';
     fullscreenButton.classList.toggle('off', !active);
   }
+  function setSamplerFullscreenState(active) {
+    samplerRoot.classList.toggle('is-fullscreen', Boolean(active));
+    document.body.classList.toggle('sampler-fullscreen-fallback', Boolean(active));
+    updateFullscreenButton();
+    requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+  }
   fullscreenButton.addEventListener('click', async (event) => {
     event.preventDefault();
     try {
@@ -2519,25 +2525,20 @@ const SAMPLER_CONFIG = {
         if (document.fullscreenElement === samplerRoot && document.exitFullscreen) {
           await document.exitFullscreen();
         }
-        samplerRoot.classList.remove('is-fullscreen');
-        document.body.classList.remove('sampler-fullscreen-fallback');
+        setSamplerFullscreenState(false);
       } else if (samplerRoot.requestFullscreen) {
         try {
           await samplerRoot.requestFullscreen();
+          updateFullscreenButton();
         } catch (_) {
-          samplerRoot.classList.add('is-fullscreen');
-          document.body.classList.add('sampler-fullscreen-fallback');
+          setSamplerFullscreenState(true);
         }
       } else {
-        samplerRoot.classList.add('is-fullscreen');
-        document.body.classList.add('sampler-fullscreen-fallback');
+        setSamplerFullscreenState(true);
       }
     } catch (_) {
-      samplerRoot.classList.toggle('is-fullscreen');
-      document.body.classList.toggle('sampler-fullscreen-fallback', samplerRoot.classList.contains('is-fullscreen'));
+      setSamplerFullscreenState(!isSamplerFullscreen());
     }
-    updateFullscreenButton();
-    requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
   });
   document.addEventListener('fullscreenchange', () => {
     if (!document.fullscreenElement) {
@@ -2549,12 +2550,10 @@ const SAMPLER_CONFIG = {
   });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && samplerRoot.classList.contains('is-fullscreen')) {
-      samplerRoot.classList.remove('is-fullscreen');
-      document.body.classList.remove('sampler-fullscreen-fallback');
-      updateFullscreenButton();
+      setSamplerFullscreenState(false);
     }
   });
-  updateFullscreenButton();
+  setSamplerFullscreenState(true);
 
   syncFxKnobs('eq');
   selectBank(0);
