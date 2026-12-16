@@ -1024,43 +1024,63 @@
   .mixer-master-panel {
     flex: 1;
     display: none;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 4px;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 5px;
     min-height: 0;
+    min-width: 0;
   }
 
   .mixer-master-panel.active {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .master-visual-band,
+  .master-faders-band,
+  .master-rack {
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    box-sizing: border-box;
+  }
+
+  .master-visual-band {
     display: flex;
+    flex-direction: column;
+    gap: 4px;
   }
 
   .mixer-master-panel .mixer-lcd-scope {
-    flex: 0 0 60px;
-    height: 60px;
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 0;
   }
 
   .master-faders-band {
-    flex: 1 1 auto;
     display: flex;
     align-items: stretch;
     justify-content: space-between;
-    gap: 5px;
-    min-height: 62px;
+    gap: 4px;
+    min-height: 0;
+    overflow: hidden;
   }
 
   .master-group-faders {
-    flex: 4;
+    flex: 2;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
     gap: 3px;
   }
 
   .master-lr-faders {
-    flex: 2;
+    flex: 1;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
     gap: 3px;
-    padding-left: 5px;
+    padding-left: 3px;
     border-left: 1px dashed #343842;
   }
 
@@ -1119,25 +1139,29 @@
 
   /* Rack 19" Style per i 3 effetti Master con ON/OFF + MIX + 4 parametri */
   .master-rack {
-    flex: 0 0 auto;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    justify-content: space-between;
+    gap: 4px;
+    overflow: auto;
     background: #0a0b0d;
     border: 1px solid #2d313a;
     border-radius: 5px;
-    padding: 2.5px;
+    padding: 4px;
   }
 
   .rack-unit {
     display: grid;
-    grid-template-columns: 8px 46px repeat(5, minmax(0, 1fr)) 8px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
     align-items: center;
-    gap: 1.5px;
+    gap: 4px;
+    flex: 1 1 0;
+    min-height: 0;
     background: linear-gradient(180deg, #1d1f25 0%, #14161b 100%);
     border: 1px solid #323640;
-    border-radius: 3px;
-    padding: 1.5px 2px;
+    border-radius: 4px;
+    padding: 4px 3px;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
 
@@ -1145,8 +1169,22 @@
     opacity: 0.52;
   }
 
-  .rack-ear {
+  .rack-unit .m-knob-cell {
     display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .rack-unit .m-knob-cell:first-of-type { grid-column: 1; }
+  .rack-unit { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .rack-unit .rack-ctrl-head { grid-column: 1 / -1; }
+  .rack-unit .m-knob { flex-shrink: 0; }
+
+  .rack-ear {
+    display: none;
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
@@ -1164,11 +1202,12 @@
 
   .rack-ctrl-head {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1.5px;
-    border-right: 1px solid #2a2e37;
-    padding-right: 2px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 3px;
+    border-bottom: 1px solid #2a2e37;
+    padding-bottom: 3px;
     min-width: 0;
   }
 
@@ -1214,8 +1253,8 @@
   }
 
   .m-knob {
-    width: 13px;
-    height: 13px;
+    width: 30px;
+    height: 30px;
     border-radius: 50%;
     background: radial-gradient(circle at 35% 35%, #3a3d45, #141518);
     border: 1.5px solid #454952;
@@ -1227,17 +1266,17 @@
   .m-knob::after {
     content: '';
     position: absolute;
-    top: 1px;
+    top: 3px;
     left: 50%;
-    width: 1.5px;
-    height: 3.5px;
+    width: 2px;
+    height: 9px;
     background: var(--accent);
     transform: translateX(-50%);
     border-radius: 1px;
   }
 
   .m-knob-lbl {
-    font-size: 4.6px;
+    font-size: 6px;
     color: var(--muted);
     line-height: 1;
     white-space: nowrap;
@@ -3434,7 +3473,7 @@ const SAMPLER_CONFIG = {
     scopeBox.className = 'mixer-lcd-scope';
     scopeBox.innerHTML = `
       <div class="mixer-scope-header">
-        <span>MASTER SPECTRUM &amp; WAVE</span>
+        <span>MASTER SPECTRUM / IMAGER</span>
         <span>STEREO 2D</span>
       </div>
       <canvas class="mixer-scope-canvas" id="masterScopeCanvas"></canvas>
@@ -3446,7 +3485,10 @@ const SAMPLER_CONFIG = {
         <span>L/R PHASE</span>
       </div>
     `;
-    panel.appendChild(scopeBox);
+    const visualBand = document.createElement('div');
+    visualBand.className = 'master-visual-band';
+    visualBand.appendChild(scopeBox);
+    panel.appendChild(visualBand);
 
     const fadersBand = document.createElement('div');
     fadersBand.className = 'master-faders-band';
