@@ -645,6 +645,11 @@
 </head>
 <body>
 
+<div id="zjStartScreen" role="button" aria-label="Avvia ZJ-1 Sampler" tabindex="0">
+  <button id="zjStartButton" type="button">ZJ-1 SAMPLER</button>
+  <div id="zjStartHint" aria-live="polite"></div>
+</div>
+
 <div class="sampler">
   <div class="brand-bar">
     <span><strong id="brandName">ZEDJAY</strong> <span id="modelName">SAMPLER ZJ-1</span></span>
@@ -1092,6 +1097,9 @@ const SAMPLER_CONFIG = {
   };
   // Un solo handler sul contenitore: il click del pulsante risale qui una volta sola.
   startScreen.addEventListener('click', enterSampler);
+  startScreen.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); enterSampler(); }
+  });
 
   function setupMasterChain() {
     eqLow = ctx.createBiquadFilter();
