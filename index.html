@@ -622,6 +622,25 @@
   #fileInput {
     display: none;
   }
+
+  /* Schermata d'ingresso: il primo tocco avvia esplicitamente Web Audio su iPhone. */
+  #zjStartScreen {
+    position: fixed; inset: 0; z-index: 1000000;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: #050505; color: #bfc3c8; font-family: 'Courier New', Courier, monospace;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+    transition: opacity .22s ease;
+  }
+  #zjStartScreen.is-leaving { opacity: 0; pointer-events: none; }
+  #zjStartButton {
+    appearance: none; border: 0; background: transparent; color: #d7d9dc;
+    font: 12px 'Courier New', Courier, monospace; letter-spacing: 3px;
+    padding: 22px 26px; cursor: pointer;
+    text-shadow: 0 0 10px rgba(255,255,255,.16);
+  }
+  #zjStartHint { min-height: 14px; margin-top: 2px; color: #686d73;
+    font: 8px 'Courier New', Courier, monospace; letter-spacing: 1.5px; }
+
 </style>
 </head>
 <body>
@@ -1022,6 +1041,57 @@ const SAMPLER_CONFIG = {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && ctx && ctx.state !== 'running') resumeAudioFromGesture();
   });
+
+  // Il pulsante iniziale è il gesto esplicito di avvio. Il tono di test va
+  // direttamente a ctx.destination, senza passare dagli effetti del sampler:
+  // così distinguiamo un blocco del motore audio da un problema nella catena FX.
+  const startScreen = document.getElementById('zjStartScreen');
+  const startButton = document.getElementById('zjStartButton');
+  const startHint = document.getElementById('zjStartHint');
+  let samplerStarted = false;
+  const enterSampler = () => {
+    if (samplerStarted) return;
+    try {
+      const audio = ensureAudio();
+      if (!audio) {
+        startHint.textContent = 'WEB AUDIO NON DISPONIBILE';
+        return;
+      }
+      // resume() e start() vengono invocati sincronicamente nel gesto touch.
+      let resumeTask = null;
+      if (audio.state !== 'running') resumeTask = audio.resume();
+      const testOsc = audio.createOscillator();
+      const testGain = audio.createGain();
+      testOsc.type = 'sine';
+      testOsc.frequency.value = 660;
+      testGain.gain.setValueAtTime(0.0001, audio.currentTime);
+      testGain.gain.exponentialRampToValueAtTime(0.055, audio.currentTime + 0.012);
+      testGain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.11);
+      testOsc.connect(testGain);
+      testGain.connect(audio.destination);
+      testOsc.start();
+      testOsc.stop(audio.currentTime + 0.12);
+      const finishEntry = () => {
+        if (audio.state === 'running') {
+          samplerStarted = true;
+          startHint.textContent = 'AUDIO READY';
+          startScreen.classList.add('is-leaving');
+          setTimeout(() => { startScreen.style.display = 'none'; }, 240);
+        } else {
+          startHint.textContent = 'TOCCA ANCORA PER ATTIVARE AUDIO';
+        }
+      };
+      if (resumeTask && typeof resumeTask.then === 'function') {
+        resumeTask.then(finishEntry).catch(() => { startHint.textContent = 'TOCCA ANCORA PER ATTIVARE AUDIO'; });
+      } else {
+        finishEntry();
+      }
+    } catch (error) {
+      startHint.textContent = 'AVVIO AUDIO NON RIUSCITO · RITENTA';
+    }
+  };
+  // Un solo handler sul contenitore: il click del pulsante risale qui una volta sola.
+  startScreen.addEventListener('click', enterSampler);
 
   function setupMasterChain() {
     eqLow = ctx.createBiquadFilter();
