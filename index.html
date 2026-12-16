@@ -896,22 +896,45 @@ const SAMPLER_CONFIG = {
   }
   applyScreenTheme(SAMPLER_CONFIG.screenColor);
 
-  function ensureAudio() {
-    if (!AudioCtx) return null;
-    if (!ctx) {
-      // Su iOS il contesto va creato durante un gesto reale dell'utente,
-      // non al caricamento della pagina (altrimenti può restare muto).
-      ctx = new AudioCtx();
-      setupMasterChain();
-      generateSynthBuffers();
-    }
+  function resumeAudioFromGesture() {
+    if (!ctx) return null;
+    // Chiamare resume direttamente nello stack del gesto utente è importante
+    // su iOS: Chrome per iPhone usa WebKit e può lasciare il contesto sospeso.
     if (ctx.state !== 'running') {
       try {
         const resumePromise = ctx.resume();
-        if (resumePromise && typeof resumePromise.catch === 'function') {
-          resumePromise.catch(() => {});
-        }
+        if (resumePromise && typeof resumePromise.catch === 'function') resumePromise.catch(() => {});
       } catch (_) {}
+    }
+    return ctx;
+  }
+
+  function ensureAudio() {
+    if (!AudioCtx) return null;
+    if (!ctx) {
+      // Il contesto viene creato soltanto durante un gesto reale dell'utente.
+      ctx = new AudioCtx();
+      ctx.onstatechange = () => {
+        if (ctx && ctx.state === 'suspended') resumeAudioFromGesture();
+      };
+      // Sblocco WebKit aggiuntivo: breve sorgente digitale silenziosa,
+      // avviata subito e collegata direttamente all'uscita.
+      try {
+        const unlockBuffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+        const unlockSource = ctx.createBufferSource();
+        unlockSource.buffer = unlockBuffer;
+        unlockSource.connect(ctx.destination);
+        unlockSource.start(0);
+        unlockSource.onended = () => { try { unlockSource.disconnect(); } catch (_) {} };
+      } catch (_) {}
+      resumeAudioFromGesture();
+      setupMasterChain();
+      generateSynthBuffers();
+      // Ripetere dopo la costruzione della catena evita che l'inizializzazione
+      // pesante dei buffer lasci iOS in stato suspended.
+      resumeAudioFromGesture();
+    } else {
+      resumeAudioFromGesture();
     }
     if (!state.samplesLoading) {
       state.samplesLoading = true;
@@ -920,14 +943,19 @@ const SAMPLER_CONFIG = {
     return ctx;
   }
 
-  // Primo tocco in qualsiasi punto dell'interfaccia: sblocca Web Audio
-  // nel contesto del gesto utente richiesto da Safari/Chrome su iPhone.
-  document.addEventListener('pointerdown', () => {
+  // Primo gesto dell'utente: copriamo pointer, touch e click per iOS/WebKit.
+  // I listener non riproducono suoni udibili, ma riattivano il motore audio.
+  const unlockAudioOnGesture = () => {
     ensureAudio();
-  }, { capture: true, passive: true });
-
-  // Se iOS sospende l'audio passando in background, il tocco successivo
-  // lo riattiva tramite ensureAudio().
+    resumeAudioFromGesture();
+  };
+  document.addEventListener('pointerdown', unlockAudioOnGesture, { capture: true, passive: true });
+  document.addEventListener('touchstart', unlockAudioOnGesture, { capture: true, passive: true });
+  document.addEventListener('click', unlockAudioOnGesture, { capture: true, passive: true });
+  document.addEventListener('keydown', unlockAudioOnGesture, { capture: true });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && ctx && ctx.state !== 'running') resumeAudioFromGesture();
+  });
 
   function setupMasterChain() {
     eqLow = ctx.createBiquadFilter();
