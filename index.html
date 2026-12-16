@@ -215,9 +215,9 @@
 
   /* LCD Verde Reticolato ad Altezza Fissa */
   .lcd {
-    height: 82px;
-    min-height: 82px;
-    max-height: 82px;
+    height: 102px;
+    min-height: 102px;
+    max-height: 102px;
     background-color: var(--lcd-bg);
     background-image:
       linear-gradient(var(--lcd-grid) 1px, transparent 1px),
@@ -226,10 +226,11 @@
     border: 2px solid #0e170e;
     border-radius: 6px;
     box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.85);
-    padding: 5px 7px;
+    padding: 4px 7px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
+    gap: 2px;
     color: var(--lcd-fg);
     text-shadow: 0 0 4px var(--lcd-glow);
     overflow: hidden;
@@ -275,16 +276,16 @@
 
   .lcd-center {
     position: relative;
-    height: 32px;
-    min-height: 32px;
-    max-height: 32px;
+    height: 26px;
+    min-height: 26px;
+    max-height: 26px;
     display: flex;
     align-items: center;
     overflow: hidden;
   }
 
   .lcd-main {
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.4px;
     white-space: nowrap;
@@ -296,7 +297,7 @@
   .lcd-wave {
     display: none;
     width: 100%;
-    height: 32px;
+    height: 26px;
     min-width: 1px;
     flex: 1 1 auto;
     image-rendering: auto;
@@ -310,9 +311,88 @@
     display: block;
   }
 
+  /* Master Meter orizzontale (SX -> DX) + Scala dB + Segnale Clipping */
+  .lcd-meter-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    width: 100%;
+    cursor: pointer;
+  }
+
+  .lcd-meter-scale {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 6.5px;
+    line-height: 1;
+    letter-spacing: 0.2px;
+    opacity: 0.85;
+    padding-right: 26px;
+  }
+
+  .lcd-meter-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+  }
+
+  .lcd-meter-track {
+    position: relative;
+    flex: 1;
+    height: 4px;
+    background: color-mix(in srgb, var(--lcd-dim), #000 35%);
+    border: 1px solid color-mix(in srgb, var(--lcd-fg), transparent 55%);
+    border-radius: 1px;
+    overflow: hidden;
+  }
+
+  .lcd-meter-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: var(--lcd-fg);
+    box-shadow: 0 0 5px var(--lcd-glow);
+  }
+
+  .lcd-meter-peak {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1.5px;
+    left: 0%;
+    background: var(--lcd-wave-bright);
+    opacity: 0;
+  }
+
+  .lcd-clip {
+    font-size: 6.5px;
+    line-height: 1;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    padding: 1px 3px;
+    border: 1px solid color-mix(in srgb, var(--lcd-fg), transparent 60%);
+    border-radius: 2px;
+    color: var(--lcd-fg);
+    opacity: 0.42;
+    flex-shrink: 0;
+  }
+
+  .lcd-clip.active {
+    opacity: 1;
+    background: var(--lcd-fg);
+    color: var(--lcd-bg);
+    border-color: var(--lcd-fg);
+    box-shadow: 0 0 6px var(--lcd-glow);
+    text-shadow: none;
+  }
+
   .lcd-load-bar {
     width: 100%;
-    height: 4px;
+    height: 3px;
     background: var(--lcd-dim);
     border-radius: 2px;
     overflow: hidden;
@@ -595,13 +675,13 @@
     white-space: nowrap;
   }
 
-  .scene-row { display:flex; align-items:center; gap:4px; min-height:14px; }
+  .scene-row, .bank-row { display:flex; align-items:center; gap:3px; min-height:13px; }
   .lcd-controls { gap:3px; flex-wrap:nowrap; }
   .lcd-controls .lcd-btn { padding:1px 3px; font-size:7px; letter-spacing:0; }
-  .scene-caption, .scene-status { font-size:8px; letter-spacing:.5px; opacity:.78; }
+  .scene-caption, .scene-status { font-size:7.5px; letter-spacing:.5px; opacity:.82; }
   .scene-status { margin-left:auto; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-  .scene-btn { min-width:18px; padding:1px 5px; }
-  .scene-btn.active { background:var(--lcd-fg); color:var(--lcd-bg); box-shadow:0 0 7px color-mix(in srgb, var(--lcd-fg), transparent 35%); }
+  .scene-btn, .bank-btn { min-width:17px; padding:0.5px 4px; font-size:7.5px; }
+  .scene-btn.active, .bank-btn.active { background:var(--lcd-fg); color:var(--lcd-bg); box-shadow:0 0 7px color-mix(in srgb, var(--lcd-fg), transparent 35%); }
   .export-overlay { position:fixed; inset:0; z-index:20; display:none; align-items:center; justify-content:center; padding:18px; background:rgba(0,0,0,.78); backdrop-filter:blur(5px); }
   .export-overlay.open { display:flex; }
   .export-panel { width:min(340px,100%); padding:16px; border:1px solid var(--lcd-fg); border-radius:8px; background:linear-gradient(180deg,#1d2025,#101114); color:var(--text); box-shadow:0 15px 50px #000; font-family:inherit; }
@@ -616,7 +696,7 @@
   .export-go { width:100%; padding:10px; border:1px solid var(--lcd-fg); border-radius:4px; background:color-mix(in srgb, var(--lcd-fg), transparent 87%); color:var(--lcd-fg); font:bold 11px 'Courier New', monospace; letter-spacing:1px; cursor:pointer; }
   .export-go:disabled { opacity:.45; cursor:wait; }
   .export-progress { min-height:14px; margin-top:9px; text-align:center; font-size:9px; color:var(--lcd-fg); }
-  @media (max-height:700px) { .sampler { gap:5px; padding:7px 9px; } .top-knobs-row,.pad-knobs-row { padding:4px 3px; } .lcd { height:76px; min-height:76px; max-height:76px; } .pads-grid { gap:5px; } }
+  @media (max-height:700px) { .sampler { gap:5px; padding:7px 9px; } .top-knobs-row,.pad-knobs-row { padding:4px 3px; } .lcd { height:94px; min-height:94px; max-height:94px; } .lcd-center { height:22px; min-height:22px; max-height:22px; } .lcd-wave { height:22px; } .pads-grid { gap:5px; } }
   @media (max-width:360px) { .sampler { padding:7px 8px; gap:6px; } .main-deck { grid-template-columns:38px minmax(0,1fr) 38px; gap:6px; } .pads-grid { gap:5px; } .pad { padding:4px; } .pad-name { font-size:8px; } .lcd-row { font-size:9px; } .lcd-btn { font-size:7.5px; padding:1px 3px; } }
 
   #fileInput {
@@ -707,9 +787,33 @@
       <button class="lcd-btn scene-btn" data-scene="3">D</button>
       <span class="scene-status" id="sceneStatus">A · EMPTY</span>
     </div>
+    <div class="bank-row" aria-label="Selezione banco pad">
+      <span class="scene-caption">BNK</span>
+      <button class="lcd-btn bank-btn active" data-bank="0">1</button>
+      <button class="lcd-btn bank-btn" data-bank="1">2</button>
+      <button class="lcd-btn bank-btn" data-bank="2">3</button>
+      <button class="lcd-btn bank-btn" data-bank="3">4</button>
+      <span class="scene-status" id="bankStatus">BANK 1 · 01-12</span>
+    </div>
     <div class="lcd-center">
       <div class="lcd-main" id="lcdMain">READY - HOLD PAD 5S TO LOAD</div>
       <canvas class="lcd-wave" id="waveCanvas"></canvas>
+    </div>
+    <div class="lcd-meter-wrap" id="masterMeterWrap" title="Master Output Meter (clicca per reset CLIP)">
+      <div class="lcd-meter-scale" aria-hidden="true">
+        <span>-36</span>
+        <span>-24</span>
+        <span>-12</span>
+        <span>-6</span>
+        <span>0dB</span>
+      </div>
+      <div class="lcd-meter-bar-row">
+        <div class="lcd-meter-track">
+          <div class="lcd-meter-fill" id="masterMeterFill"></div>
+          <div class="lcd-meter-peak" id="masterMeterPeak"></div>
+        </div>
+        <span class="lcd-clip" id="masterClipLed">CLIP</span>
+      </div>
     </div>
     <div class="lcd-load-bar">
       <div class="lcd-load-fill" id="lcdLoadFill"></div>
@@ -856,10 +960,11 @@ const SAMPLER_CONFIG = {
     'KICK 88', 'SNARE SP', 'CH HAT', 'OH HAT', 'SUB BASS', 'STAB 1',
     'RHODES', 'HORN HIT', 'SCRATCH', 'VOX YEAH', 'RIMSHOT', 'CRASH 8B'
   ],
-  sampleFolder: 'sample/', // cartella nella root del repository
-  sampleBaseName: 'sample', // sample01.mp3 / sample01.wav ... sample12
+  sampleFolders: ['assets/sample/', 'sample/'], // cerca prima in assets/sample/, poi fallback in sample/
+  sampleBaseName: 'sample', // assets/sample/sample01/1.mp3 (.wav/.aiff) ... sample12/4
   sampleFirstNumber: 1,
-  sampleLastNumber: 12
+  sampleLastNumber: 12,
+  bankCount: 4
 };
 
 (() => {
@@ -871,11 +976,29 @@ const SAMPLER_CONFIG = {
   const QUANT_OPTIONS = [0, 4, 8, 16, 32];
   const LOOP_BAR_OPTIONS = [1, 2, 4, 8, 16, 32];
 
+  const createPadBank = (bankIdx) => Array.from({ length: 12 }, (_, i) => ({
+    name: bankIdx === 0 ? DEFAULT_NAMES[i] : `B${bankIdx + 1} PAD${String(i + 1).padStart(2, '0')}`,
+    buffer: null,
+    vol: 0.8,
+    pitch: 0.5,
+    filter: 1.0,
+    decay: 0.8,
+    sustain: 1.0,
+    start: 0.0,
+    end: 1.0,
+    activeVoice: null,
+    chokeGroup: 0
+  }));
+
+  const banks = Array.from({ length: SAMPLER_CONFIG.bankCount }, (_, b) => createPadBank(b));
+
   const state = {
     bpm: 92,
+    activeBank: 0,
     selectedPad: 0,
     heldPad: null,
     loadTargetPad: null,
+    loadTargetBank: 0,
     loadRaf: null,
     loadStart: 0,
     activeFxFocus: 'eq',
@@ -917,23 +1040,16 @@ const SAMPLER_CONFIG = {
     },
     activeScene: 0,
     scenes: Array.from({ length: 4 }, () => ({ events: [], rawEvents: [], bars: 4, quantIdx: 0 })),
-    pads: Array.from({ length: 12 }, (_, i) => ({
-      name: DEFAULT_NAMES[i],
-      buffer: null,
-      vol: 0.8,
-      pitch: 0.5,
-      filter: 1.0,
-      decay: 0.8,
-      sustain: 1.0,
-      start: 0.0,
-      end: 1.0,
-      activeVoice: null,
-      chokeGroup: 0
-    }))
+    banks,
+    pads: banks[0]
   };
 
-  let masterGain, masterFilterNode, eqLow, eqMid, eqHigh, compressor, gaterGain, convolver, revGain, delayNode, delayFeedback, dlyGain;
+  let masterGain, masterFilterNode, eqLow, eqMid, eqHigh, compressor, gaterGain, convolver, revGain, delayNode, delayFeedback, dlyGain, masterAnalyser;
   let gaterInterval = null;
+  let meterRafId = null;
+  let meterPeakVal = 0;
+  let meterPeakHoldUntil = 0;
+  let meterClipHoldUntil = 0;
 
   const SCREEN_THEMES = {
     green: { bg:'#182b18', fg:'#5cff5c', dim:'#2b5c2b', grid:'rgba(92,255,92,.06)', glow:'rgba(92,255,92,.45)', wave:'#5cff5c', waveBright:'#9dff9d' },
@@ -962,8 +1078,6 @@ const SAMPLER_CONFIG = {
 
   function resumeAudioFromGesture() {
     if (!ctx) return null;
-    // Chiamare resume direttamente nello stack del gesto utente è importante
-    // su iOS: Chrome per iPhone usa WebKit e può lasciare il contesto sospeso.
     if (ctx.state !== 'running') {
       try {
         const resumePromise = ctx.resume();
@@ -976,14 +1090,10 @@ const SAMPLER_CONFIG = {
   function ensureAudio() {
     if (!AudioCtx) return null;
     if (!ctx) {
-      // Il contesto viene creato soltanto durante un gesto reale dell'utente.
       ctx = new AudioCtx();
       ctx.onstatechange = () => {
         if (ctx && ctx.state === 'suspended') resumeAudioFromGesture();
       };
-      // Sblocco iOS/WebKit: una sorgente silenziosa ma sufficientemente lunga,
-      // avviata sincronicamente durante il gesto touch e collegata all'uscita.
-      // Un buffer di un solo campione può terminare prima che WebKit abiliti l'audio.
       try {
         const unlockBuffer = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * 0.5)), ctx.sampleRate);
         const unlockSource = ctx.createBufferSource();
@@ -1001,26 +1111,24 @@ const SAMPLER_CONFIG = {
       resumeAudioFromGesture();
       setupMasterChain();
       generateSynthBuffers();
-      // Ripetere dopo la costruzione della catena evita che l'inizializzazione
-      // pesante dei buffer lasci iOS in stato suspended.
+      startMasterMeter();
       resumeAudioFromGesture();
     } else {
       resumeAudioFromGesture();
     }
-    if (!state.samplesLoading) {
+    if (!state.samplesLoading && !state.samplesLoadedOnce) {
       state.samplesLoading = true;
-      preloadFactorySamples().finally(() => { state.samplesLoading = false; });
+      preloadFactorySamples().finally(() => {
+        state.samplesLoading = false;
+        state.samplesLoadedOnce = true;
+      });
     }
     return ctx;
   }
 
-  // Primo gesto dell'utente: copriamo pointer, touch e click per iOS/WebKit.
-  // I listener non riproducono suoni udibili, ma riattivano il motore audio.
   const unlockAudioOnGesture = () => {
     const audio = ensureAudio();
     resumeAudioFromGesture();
-    // Secondo tentativo immediatamente dopo il dispatch del touch: alcuni WebKit
-    // aggiornano lo stato del contesto solo al termine del primo handler.
     if (audio && audio.state !== 'running') {
       requestAnimationFrame(() => {
         if (ctx && ctx.state !== 'running') resumeAudioFromGesture();
@@ -1029,9 +1137,6 @@ const SAMPLER_CONFIG = {
   };
   document.addEventListener('pointerdown', unlockAudioOnGesture, { capture: true, passive: true });
   document.addEventListener('touchstart', unlockAudioOnGesture, { capture: true, passive: true });
-  // Su iOS il touchstart può creare il contesto ma non sbloccare ancora
-  // l'uscita audio. Ripetiamo resume sul rilascio del dito (gesto completo),
-  // mantenendo la chiamata nello stack sincrono dell'evento utente.
   const unlockAudioOnRelease = () => {
     if (!ctx) return;
     try {
@@ -1047,9 +1152,6 @@ const SAMPLER_CONFIG = {
     if (!document.hidden && ctx && ctx.state !== 'running') resumeAudioFromGesture();
   });
 
-  // Il pulsante iniziale è il gesto esplicito di avvio. Il tono di test va
-  // direttamente a ctx.destination, senza passare dagli effetti del sampler:
-  // così distinguiamo un blocco del motore audio da un problema nella catena FX.
   const startScreen = document.getElementById('zjStartScreen');
   const startButton = document.getElementById('zjStartButton');
   const startHint = document.getElementById('zjStartHint');
@@ -1062,7 +1164,6 @@ const SAMPLER_CONFIG = {
         startHint.textContent = 'WEB AUDIO NON DISPONIBILE';
         return;
       }
-      // resume() e start() vengono invocati sincronicamente nel gesto touch.
       let resumeTask = null;
       if (audio.state !== 'running') resumeTask = audio.resume();
       const testOsc = audio.createOscillator();
@@ -1095,7 +1196,6 @@ const SAMPLER_CONFIG = {
       startHint.textContent = 'AVVIO AUDIO NON RIUSCITO · RITENTA';
     }
   };
-  // Un solo handler sul contenitore: il click del pulsante risale qui una volta sola.
   startScreen.addEventListener('click', enterSampler);
   startScreen.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); enterSampler(); }
@@ -1145,6 +1245,10 @@ const SAMPLER_CONFIG = {
     masterGain = ctx.createGain();
     masterGain.gain.value = state.masterVol;
 
+    masterAnalyser = ctx.createAnalyser();
+    masterAnalyser.fftSize = 1024;
+    masterAnalyser.smoothingTimeConstant = 0.25;
+
     eqLow.connect(eqMid);
     eqMid.connect(eqHigh);
     eqHigh.connect(compressor);
@@ -1160,9 +1264,68 @@ const SAMPLER_CONFIG = {
     dlyGain.connect(masterFilterNode);
 
     masterFilterNode.connect(masterGain);
+    masterGain.connect(masterAnalyser);
     masterGain.connect(ctx.destination);
     updateMasterDsp();
   }
+
+  function startMasterMeter() {
+    if (meterRafId) cancelAnimationFrame(meterRafId);
+    const fillEl = document.getElementById('masterMeterFill');
+    const peakEl = document.getElementById('masterMeterPeak');
+    const clipEl = document.getElementById('masterClipLed');
+    const data = new Float32Array(1024);
+
+    const renderMeter = (now) => {
+      if (masterAnalyser && ctx && ctx.state === 'running') {
+        masterAnalyser.getFloatTimeDomainData(data);
+        let peak = 0;
+        for (let i = 0; i < data.length; i++) {
+          const abs = Math.abs(data[i]);
+          if (abs > peak) peak = abs;
+        }
+
+        // Scala orizzontale da -42 dBFS (0%) a 0 dBFS (100%)
+        const db = peak > 1e-6 ? 20 * Math.log10(peak) : -60;
+        const norm = Math.max(0, Math.min(1, (db + 42) / 42));
+        const pct = norm * 100;
+
+        if (pct >= meterPeakVal) {
+          meterPeakVal = pct;
+          meterPeakHoldUntil = now + 750;
+        } else if (now > meterPeakHoldUntil) {
+          meterPeakVal = Math.max(pct, meterPeakVal - 1.6);
+        }
+
+        if (peak >= 0.995) {
+          meterClipHoldUntil = now + 1400;
+        }
+
+        fillEl.style.width = `${pct.toFixed(1)}%`;
+        if (meterPeakVal > 1) {
+          peakEl.style.opacity = '1';
+          peakEl.style.left = `calc(${Math.min(99.5, meterPeakVal).toFixed(1)}% - 1px)`;
+        } else {
+          peakEl.style.opacity = '0';
+        }
+        clipEl.classList.toggle('active', now < meterClipHoldUntil);
+      } else {
+        fillEl.style.width = '0%';
+        peakEl.style.opacity = '0';
+        clipEl.classList.remove('active');
+      }
+      meterRafId = requestAnimationFrame(renderMeter);
+    };
+
+    meterRafId = requestAnimationFrame(renderMeter);
+  }
+
+  document.getElementById('masterMeterWrap').addEventListener('click', (e) => {
+    e.stopPropagation();
+    meterClipHoldUntil = 0;
+    meterPeakVal = 0;
+    document.getElementById('masterClipLed').classList.remove('active');
+  });
 
   function createImpulseResponse(duration, decay) {
     const len = Math.floor(ctx.sampleRate * duration);
@@ -1201,28 +1364,26 @@ const SAMPLER_CONFIG = {
         const raw = fn(i / sr);
         data[i] = Math.round(raw * 127) / 127;
       }
-      state.pads[idx].buffer = buf;
+      state.banks[0][idx].buffer = buf;
     });
   }
 
-  // Rendering robusto della forma d'onda nel display LCD.
   function showWaveform(padIdx = state.selectedPad) {
     const p = state.pads[padIdx];
     const lcd = document.getElementById('lcdScreen');
     const canvas = document.getElementById('waveCanvas');
-    document.getElementById('lcdPad').textContent = `PAD ${String(padIdx + 1).padStart(2, '0')} [${p.name}]`;
+    document.getElementById('lcdPad').textContent = `B${state.activeBank + 1}·P${String(padIdx + 1).padStart(2, '0')} [${p.name}]`;
     document.getElementById('lcdBpm').textContent = `${state.bpm}`;
     lcd.classList.add('wave-mode');
 
-    // Il canvas deve essere visibile prima di misurarne le dimensioni.
     canvas.style.display = 'block';
     const draw = () => {
       const rect = canvas.getBoundingClientRect();
       const dpr = Math.max(1, window.devicePixelRatio || 1);
       const cssW = Math.max(10, rect.width || canvas.parentElement.clientWidth || 300);
-      const cssH = Math.max(20, rect.height || 32);
+      const cssH = Math.max(18, rect.height || 26);
       const w = Math.max(10, Math.floor(cssW * dpr));
-      const h = Math.max(20, Math.floor(cssH * dpr));
+      const h = Math.max(18, Math.floor(cssH * dpr));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -1266,7 +1427,6 @@ const SAMPLER_CONFIG = {
           g.fillRect(x, yTop, Math.max(1, dpr), barH);
         }
       } else {
-        // Traccia di riferimento visibile anche quando il pad non contiene ancora audio.
         g.strokeStyle = 'rgba(92,255,92,0.45)';
         g.beginPath(); g.moveTo(0, midY); g.lineTo(w, midY); g.stroke();
       }
@@ -1278,11 +1438,9 @@ const SAMPLER_CONFIG = {
       g.beginPath(); g.moveTo(endX, 0); g.lineTo(endX, h); g.stroke();
       g.setLineDash([]);
     };
-    // Aspetta il layout: evita un canvas con larghezza/altezza zero al primo caricamento.
     requestAnimationFrame(draw);
   }
 
-  // AIFF/AIFC PCM: conversione diretta quando il browser non decodifica il formato.
   function decodeAiff(arrayBuffer) {
     const view = new DataView(arrayBuffer);
     const readId = (offset) => String.fromCharCode(view.getUint8(offset), view.getUint8(offset+1), view.getUint8(offset+2), view.getUint8(offset+3));
@@ -1336,17 +1494,47 @@ const SAMPLER_CONFIG = {
     return audio;
   }
 
-  async function decodeSampleFile(file) {
-    const bytes = await file.arrayBuffer();
-    try { return await ctx.decodeAudioData(bytes.slice(0)); }
-    catch (decodeError) {
-      const ext = (file.name.split('.').pop() || '').toLowerCase();
+  async function decodeAudioBytes(bytes, hintName = '') {
+    try {
+      return await ctx.decodeAudioData(bytes.slice(0));
+    } catch (decodeError) {
+      const ext = (hintName.split('.').pop() || '').toLowerCase();
       if (['aif','aiff','aifc'].includes(ext) || (bytes.byteLength >= 12 && String.fromCharCode(...new Uint8Array(bytes,0,4)) === 'FORM')) {
         return decodeAiff(bytes);
       }
       throw decodeError;
     }
   }
+
+  async function decodeSampleFile(file) {
+    const bytes = await file.arrayBuffer();
+    return decodeAudioBytes(bytes, file.name);
+  }
+
+  function renderBankPadsUI() {
+    document.querySelectorAll('#padsGrid .pad').forEach((el, idx) => {
+      const p = state.pads[idx];
+      const nameEl = el.querySelector('.pad-name');
+      if (nameEl) nameEl.textContent = p.name;
+    });
+    const loadedCount = state.pads.filter(p => Boolean(p.buffer)).length;
+    document.getElementById('bankStatus').textContent = `BANK ${state.activeBank + 1} · ${loadedCount}/12 LOADED`;
+  }
+
+  function selectBank(bankIdx) {
+    if (bankIdx < 0 || bankIdx >= state.banks.length) return;
+    state.activeBank = bankIdx;
+    state.pads = state.banks[bankIdx];
+    document.querySelectorAll('.bank-btn').forEach((b, i) => b.classList.toggle('active', i === bankIdx));
+    renderBankPadsUI();
+    syncPadControls(state.selectedPad);
+    syncChokeButton();
+    setLcd(`BANK ${bankIdx + 1} SELECTED`);
+  }
+
+  document.querySelectorAll('.bank-btn').forEach(btn => {
+    btn.addEventListener('click', () => selectBank(Number(btn.dataset.bank)));
+  });
 
   function saveActiveScene() {
     const scene = state.scenes[state.activeScene];
@@ -1384,28 +1572,40 @@ const SAMPLER_CONFIG = {
   async function preloadFactorySamples() {
     if (!ctx) return;
     const jobs = [];
-    for (let i = SAMPLER_CONFIG.sampleFirstNumber; i <= SAMPLER_CONFIG.sampleLastNumber; i++) {
-      const padIndex = i - 1;
-      const fileNo = String(i).padStart(2, '0');
-      jobs.push((async () => {
-        for (const ext of ['mp3', 'wav']) {
-          try {
-            const response = await fetch(`${SAMPLER_CONFIG.sampleFolder}${SAMPLER_CONFIG.sampleBaseName}${fileNo}.${ext}`, { cache: 'no-store' });
-            if (!response.ok) continue;
-            const audioBuffer = await ctx.decodeAudioData(await response.arrayBuffer());
-            state.pads[padIndex].buffer = audioBuffer;
-            state.pads[padIndex].name = `SAMPLE ${fileNo}`;
-            const nameEl = document.querySelector(`.pad[data-idx="${padIndex}"] .pad-name`);
-            if (nameEl) nameEl.textContent = state.pads[padIndex].name;
-            if (padIndex === state.selectedPad) showWaveform(padIndex);
-            return;
-          } catch (_) { /* prova l'altra estensione; i suoni synth restano disponibili */ }
-        }
-      })());
+    let totalLoaded = 0;
+
+    for (let bankIdx = 0; bankIdx < SAMPLER_CONFIG.bankCount; bankIdx++) {
+      const bankNumber = bankIdx + 1;
+      for (let i = SAMPLER_CONFIG.sampleFirstNumber; i <= SAMPLER_CONFIG.sampleLastNumber; i++) {
+        const padIndex = i - 1;
+        const fileNo = String(i).padStart(2, '0');
+        jobs.push((async () => {
+          for (const folder of SAMPLER_CONFIG.sampleFolders) {
+            for (const ext of ['mp3', 'wav', 'aiff', 'aif']) {
+              const url = `${folder}${SAMPLER_CONFIG.sampleBaseName}${fileNo}/${bankNumber}.${ext}`;
+              try {
+                const response = await fetch(url, { cache: 'no-store' });
+                if (!response.ok) continue;
+                const bytes = await response.arrayBuffer();
+                const audioBuffer = await decodeAudioBytes(bytes, url);
+                state.banks[bankIdx][padIndex].buffer = audioBuffer;
+                state.banks[bankIdx][padIndex].name = `SMP ${fileNo}/${bankNumber}`;
+                totalLoaded++;
+                if (bankIdx === state.activeBank) {
+                  renderBankPadsUI();
+                  if (padIndex === state.selectedPad) showWaveform(padIndex);
+                }
+                return;
+              } catch (_) { /* prova estensione o cartella successiva */ }
+            }
+          }
+        })());
+      }
     }
+
     await Promise.all(jobs);
-    const loaded = state.pads.filter(p => p.name.startsWith('SAMPLE ')).length;
-    if (loaded) setLcd(`${loaded}/12 FACTORY SAMPLES READY`);
+    renderBankPadsUI();
+    if (totalLoaded) setLcd(`${totalLoaded} SAMPLES LOADED (4 BANKS)`);
   }
 
   function playMetronomeClick(accent = false) {
@@ -1464,22 +1664,21 @@ const SAMPLER_CONFIG = {
     }, 1000 / (rateHz * 2));
   }
 
-  function triggerPad(idx, fromSeq = false) {
+  function triggerPad(idx, fromSeq = false, bankIdx = state.activeBank) {
     ensureAudio();
-    const p = state.pads[idx];
-    if (!p.buffer) return;
+    const targetBank = state.banks[bankIdx] || state.pads;
+    const p = targetBank[idx];
+    if (!p || !p.buffer) return;
 
     if (!fromSeq && state.seq.recording) {
-      const secPerBeat = 60 / state.bpm;
       const maxBeats = LOOP_BAR_OPTIONS[state.seq.barsIdx] * 4;
       const beatPos = state.seq.beatPosition % maxBeats;
-      state.seq.rawEvents.push({ padIdx: idx, beatOffset: beatPos });
+      state.seq.rawEvents.push({ padIdx: idx, bankIdx, beatOffset: beatPos });
       applyQuantization();
     }
 
-    // Maschine-style choke groups: pads sharing a group cut one another.
     if (p.chokeGroup > 0) {
-      state.pads.forEach((other, otherIdx) => {
+      targetBank.forEach((other, otherIdx) => {
         if (otherIdx !== idx && other.chokeGroup === p.chokeGroup && other.activeVoice) {
           try { other.activeVoice.src.stop(); } catch (_) {}
           other.activeVoice = null;
@@ -1533,7 +1732,7 @@ const SAMPLER_CONFIG = {
     state.seq.events = state.seq.rawEvents.map(ev => {
       let snapped = Math.round(ev.beatOffset / stepBeats) * stepBeats;
       if (snapped >= maxBeats) snapped = 0;
-      return { padIdx: ev.padIdx, beatOffset: snapped };
+      return { padIdx: ev.padIdx, bankIdx: ev.bankIdx ?? 0, beatOffset: snapped };
     });
   }
 
@@ -1609,7 +1808,7 @@ const SAMPLER_CONFIG = {
       if (state.seq.lastDisplayBeat !== currentBeatInt) {
         state.seq.lastDisplayBeat = currentBeatInt;
         const mode = state.seq.recording ? 'REC' : (state.seq.recordingPending ? 'REC WAIT' : (state.seq.metronomeOnly ? 'MET' : 'PLAY'));
-        const positionLabel = `${mode} · PATTERN ${'ABCD'[state.activeScene]} · BAR ${String(barNumber).padStart(2, '0')}/${totalBars} · BEAT ${beatNumber}/4`;
+        const positionLabel = `${mode} · SCN ${'ABCD'[state.activeScene]} · B${String(barNumber).padStart(2, '0')}/${totalBars} · ${beatNumber}/4`;
         document.getElementById('sceneStatus').textContent = positionLabel;
         document.getElementById('lcdMain').textContent = positionLabel;
       }
@@ -1643,7 +1842,7 @@ const SAMPLER_CONFIG = {
           if (ev.beatOffset < maxBeats && !state.seq.triggeredInCycle.has(idx)) {
             if (posInLoop >= ev.beatOffset && posInLoop - ev.beatOffset < 0.25) {
               state.seq.triggeredInCycle.add(idx);
-              triggerPad(ev.padIdx, true);
+              triggerPad(ev.padIdx, true, ev.bankIdx ?? 0);
             }
           }
         });
@@ -1675,7 +1874,6 @@ const SAMPLER_CONFIG = {
         setLcd('EMPTY LOOP - PRESS REC');
         return;
       }
-      // Modalità metronomo autonomo: PLAY avvia il click anche senza eventi registrati.
       state.seq.metronomeOnly = true;
       state.seq.playing = true;
       state.seq.startTime = performance.now();
@@ -1730,7 +1928,6 @@ const SAMPLER_CONFIG = {
     }
 
     if (state.seq.playing) {
-      // Overdub: keep the existing pattern and add new hits on top of it.
       state.seq.recording = false;
       state.seq.recordingPending = true;
       state.seq.recordingStartCycle = Math.floor(state.seq.beatPosition / (LOOP_BAR_OPTIONS[state.seq.barsIdx] * 4)) + 1;
@@ -1791,7 +1988,6 @@ const SAMPLER_CONFIG = {
 
   document.getElementById('btnErase').addEventListener('click', (e) => {
     e.stopPropagation();
-    // Clear only the selected scene's sequencer data; samples and other scenes remain untouched.
     state.seq.rawEvents = [];
     state.seq.events = [];
     state.seq.recording = false;
@@ -1809,7 +2005,7 @@ const SAMPLER_CONFIG = {
     const pad = state.pads[state.selectedPad];
     pad.chokeGroup = ((pad.chokeGroup || 0) + 1) % 6;
     syncChokeButton();
-    setLcd(pad.chokeGroup === 0 ? `PAD ${state.selectedPad + 1} · CHOKE OFF` : `PAD ${state.selectedPad + 1} · CHOKE GROUP ${pad.chokeGroup}`);
+    setLcd(pad.chokeGroup === 0 ? `B${state.activeBank + 1} P${state.selectedPad + 1} · CHOKE OFF` : `B${state.activeBank + 1} P${state.selectedPad + 1} · CHOKE ${pad.chokeGroup}`);
   });
 
   document.getElementById('btnLoopLen').addEventListener('click', (e) => {
@@ -1822,10 +2018,10 @@ const SAMPLER_CONFIG = {
     setLcd(`LOOP LENGTH: ${bars} BARS`);
   });
 
-  function setLcd(mainText, padIdx = state.selectedPad) {
-    const p = state.pads[padIdx];
+  function setLcd(mainText, padIdx = state.selectedPad, bankIdx = state.activeBank) {
+    const p = (state.banks[bankIdx] || state.pads)[padIdx];
     document.getElementById('lcdScreen').classList.remove('wave-mode');
-    document.getElementById('lcdPad').textContent = `PAD ${String(padIdx + 1).padStart(2, '0')} [${p.name}]`;
+    document.getElementById('lcdPad').textContent = `B${bankIdx + 1}·P${String(padIdx + 1).padStart(2, '0')} [${p.name}]`;
     document.getElementById('lcdBpm').textContent = `${state.bpm}`;
     document.getElementById('lcdMain').textContent = mainText;
   }
@@ -1869,11 +2065,12 @@ const SAMPLER_CONFIG = {
       div.classList.add('held');
       document.getElementById('volCol').classList.remove('locked');
       syncPadControls(idx);
-      triggerPad(idx, false);
+      triggerPad(idx, false, state.activeBank);
       showWaveform(idx);
 
       cancelLoadTimer();
       state.loadTargetPad = idx;
+      state.loadTargetBank = state.activeBank;
       state.loadStart = performance.now();
       const fill = document.getElementById('lcdLoadFill');
       const tick = (now) => {
@@ -1913,20 +2110,26 @@ const SAMPLER_CONFIG = {
   document.getElementById('fileInput').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     const target = state.loadTargetPad ?? state.selectedPad;
+    const targetBankIdx = state.loadTargetBank ?? state.activeBank;
     if (!file) return;
     ensureAudio();
     try {
       const audioBuf = await decodeSampleFile(file);
       const cleanName = file.name.replace(/\.[^/.]+$/, '').toUpperCase().slice(0, 10);
-      state.pads[target].buffer = audioBuf;
-      state.pads[target].name = cleanName;
-      state.pads[target].start = 0.0;
-      state.pads[target].end = 1.0;
-      if (state.selectedPad === target) syncPadControls(target);
-      document.querySelector(`.pad[data-idx="${target}"] .pad-name`).textContent = cleanName;
-      showWaveform(target);
+      const targetPad = state.banks[targetBankIdx][target];
+      targetPad.buffer = audioBuf;
+      targetPad.name = cleanName;
+      targetPad.start = 0.0;
+      targetPad.end = 1.0;
+      if (state.activeBank === targetBankIdx) {
+        if (state.selectedPad === target) syncPadControls(target);
+        renderBankPadsUI();
+        showWaveform(target);
+      } else {
+        setLcd(`LOADED B${targetBankIdx + 1} P${target + 1}: ${cleanName}`, target, targetBankIdx);
+      }
     } catch (_) {
-      setLcd('ERR: FORMAT NOT SUPPORTED', target);
+      setLcd('ERR: FORMAT NOT SUPPORTED', target, targetBankIdx);
     }
     e.target.value = '';
   });
@@ -2030,10 +2233,12 @@ const SAMPLER_CONFIG = {
         btn.classList.add('active');
         if (key === 'gater') startGater();
         if (key === 'vinyl') {
-          state.pads.forEach((pad) => {
-            if (pad.activeVoice && ctx) {
-              pad.activeVoice.src.playbackRate.setTargetAtTime(0.15, ctx.currentTime, 0.12 + state.fx.vinyl.p1 * 0.4);
-            }
+          state.banks.forEach((bank) => {
+            bank.forEach((pad) => {
+              if (pad.activeVoice && ctx) {
+                pad.activeVoice.src.playbackRate.setTargetAtTime(0.15, ctx.currentTime, 0.12 + state.fx.vinyl.p1 * 0.4);
+              }
+            });
           });
         }
         setLcd(`${key.toUpperCase()} ACTIVE`);
@@ -2046,11 +2251,13 @@ const SAMPLER_CONFIG = {
         state.fx[key].active = false;
         btn.classList.remove('active');
         if (key === 'vinyl') {
-          state.pads.forEach((pad) => {
-            if (pad.activeVoice && ctx) {
-              const st = (pad.pitch - 0.5) * 24;
-              pad.activeVoice.src.playbackRate.setTargetAtTime(Math.pow(2, st / 12), ctx.currentTime, 0.08);
-            }
+          state.banks.forEach((bank) => {
+            bank.forEach((pad) => {
+              if (pad.activeVoice && ctx) {
+                const st = (pad.pitch - 0.5) * 24;
+                pad.activeVoice.src.playbackRate.setTargetAtTime(Math.pow(2, st / 12), ctx.currentTime, 0.08);
+              }
+            });
           });
         }
         setLcd(`${key.toUpperCase()} OFF`);
@@ -2109,7 +2316,8 @@ const SAMPLER_CONFIG = {
     const sourceEvents = scene.events || [];
 
     sourceEvents.forEach(ev => {
-      const pad = state.pads[ev.padIdx];
+      const bank = state.banks[ev.bankIdx ?? 0] || state.pads;
+      const pad = bank[ev.padIdx];
       if (!pad || !pad.buffer) return;
       const repeats = Math.max(1, Math.ceil(maxBeats / recordedBeats));
       for (let rep = 0; rep < repeats; rep++) {
@@ -2220,7 +2428,7 @@ const SAMPLER_CONFIG = {
     if (p.activeVoice && ctx) {
       p.activeVoice.vca.gain.setTargetAtTime(norm, ctx.currentTime, 0.01);
     }
-    setLcd(`PAD ${String(state.heldPad + 1).padStart(2, '0')} VOL: ${Math.round(norm * 100)}%`, state.heldPad);
+    setLcd(`B${state.activeBank + 1} P${String(state.heldPad + 1).padStart(2, '0')} VOL: ${Math.round(norm * 100)}%`, state.heldPad);
   });
 
   bindFader('bpmTrack', (norm) => {
@@ -2231,7 +2439,6 @@ const SAMPLER_CONFIG = {
     setLcd(`TEMPO: ${state.bpm} BPM`);
   });
 
-  // Toggle schermo intero del sampler: Fullscreen API + fallback CSS iOS.
   const fullscreenButton = document.getElementById('btnFullscreen');
   const samplerRoot = document.querySelector('.sampler');
   function isSamplerFullscreen() {
@@ -2290,14 +2497,14 @@ const SAMPLER_CONFIG = {
   updateFullscreenButton();
 
   syncFxKnobs('eq');
-  syncPadControls(0);
+  selectBank(0);
   loadScene(0);
   syncQuantButton();
   syncChokeButton();
   window.addEventListener('resize', () => showWaveform(state.selectedPad));
-  // AudioContext viene creato al primo gesto utente (necessario su iOS).
   updateFaderVisual('bpm', (state.bpm - 60) / 120);
 })();
 </script>
 </body>
 </html>
+```[cite: 1]
