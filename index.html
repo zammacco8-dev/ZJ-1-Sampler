@@ -2559,32 +2559,33 @@ const SAMPLER_CONFIG = {
 
   async function preloadFactorySamples() {
     if (!ctx) return;
+    const bankLetters = ['a', 'b', 'c', 'd'];
+    const exts = ['mp3', 'wav', 'aiff', 'aif'];
     const jobs = [];
     let totalLoaded = 0;
+
     for (let bankIdx = 0; bankIdx < SAMPLER_CONFIG.bankCount; bankIdx++) {
-      const bankNumber = bankIdx + 1;
+      const letter = bankLetters[bankIdx] || String(bankIdx + 1);
       for (let i = SAMPLER_CONFIG.sampleFirstNumber; i <= SAMPLER_CONFIG.sampleLastNumber; i++) {
         const padIndex = i - 1;
         const fileNo = String(i).padStart(2, '0');
         jobs.push((async () => {
-          for (const folder of SAMPLER_CONFIG.sampleFolders) {
-            for (const ext of ['mp3', 'wav', 'aiff', 'aif']) {
-              const url = `${folder}${SAMPLER_CONFIG.sampleBaseName}${fileNo}/${bankNumber}.${ext}`;
-              try {
-                const response = await fetch(url, { cache: 'no-store' });
-                if (!response.ok) continue;
-                const bytes = await response.arrayBuffer();
-                const audioBuffer = await decodeAudioBytes(bytes, url);
-                state.banks[bankIdx][padIndex].buffer = audioBuffer;
-                state.banks[bankIdx][padIndex].name = `SMP ${fileNo}/${bankNumber}`;
-                totalLoaded++;
-                if (bankIdx === state.activeBank) {
-                  renderBankPadsUI();
-                  if (padIndex === state.selectedPad) showWaveform(padIndex);
-                }
-                return;
-              } catch (_) {}
-            }
+          for (const ext of exts) {
+            const url = `sample/${SAMPLER_CONFIG.sampleBaseName}${fileNo}${letter}.${ext}`;
+            try {
+              const response = await fetch(url, { cache: 'no-store' });
+              if (!response.ok) continue;
+              const bytes = await response.arrayBuffer();
+              const audioBuffer = await decodeAudioBytes(bytes, url);
+              state.banks[bankIdx][padIndex].buffer = audioBuffer;
+              state.banks[bankIdx][padIndex].name = `SMP ${fileNo}${letter.toUpperCase()}`;
+              totalLoaded++;
+              if (bankIdx === state.activeBank) {
+                renderBankPadsUI();
+                if (padIndex === state.selectedPad) showWaveform(padIndex);
+              }
+              return;
+            } catch (_) {}
           }
         })());
       }
