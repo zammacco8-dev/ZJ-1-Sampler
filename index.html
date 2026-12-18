@@ -780,7 +780,6 @@
     white-space: nowrap;
   }
 
-  /* MIXER VIEW */
   .mixer-view {
     display: none;
     flex-direction: column;
@@ -1024,7 +1023,6 @@
     border-color: var(--lcd-fg);
   }
 
-  /* Selection chooses which effect is being edited; it must not imply ON. */
   .mx-mini-btn.selected {
     outline: 1px solid var(--accent);
     outline-offset: 1px;
@@ -1042,8 +1040,6 @@
 
   .mixer-master-panel.active {
     display: grid;
-    /* MASTER disposto in tre fasce verticali a tutta larghezza:
-       visualizzatori sopra, fader al centro, rack in basso. */
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 1.8fr);
     align-content: stretch;
@@ -1166,7 +1162,6 @@
     border-radius: 3px;
   }
 
-  /* Rack 19" Style per i 3 effetti Master con ON/OFF + MIX + 4 parametri */
   .master-rack {
     grid-column: 1;
     display: grid;
@@ -1373,7 +1368,6 @@
     .rack-title { font-size:4.8px; }
     .rack-unit .m-knob { width:17px; }
   }
-
 
   .main-deck.mixer-only { grid-template-columns: minmax(0,1fr); gap: 0; }
   .main-deck.mixer-only > .left-col,
@@ -1660,7 +1654,7 @@
 <div class="info-overlay" id="infoOverlay" aria-hidden="true">
   <section class="info-panel" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
     <div class="info-head"><strong id="infoTitle">ZJ-1 / INFO</strong><button class="info-close" id="infoClose" type="button">[X]</button></div>
-    <h3>PAD & BANK</h3><p>Tocca un pad per suonarlo. Usa BNK e SCN sul display per cambiare banco e scena.</p>
+    <h3>PAD &amp; BANK</h3><p>Tocca un pad per suonarlo. Usa BNK e SCN sul display per cambiare banco e scena.</p>
     <h3>KNOBS</h3><p>Trascina in verticale per regolare. Movimenti piccoli = regolazioni fini. PITCH cambia l'intonazione in semitoni.</p>
     <h3>SEQUENCER</h3><p>REC registra, PLAY avvia, STOP ferma. LOOP attiva la ripetizione. BPM regola il tempo.</p>
     <h3>STUTTER</h3><p>Tieni premuto STUTTER per ripetere il pad selezionato. Scegli la divisione ritmica dal menu (da 1/2 e 1/4 fino a 32).</p>
@@ -1764,7 +1758,6 @@ const SAMPLER_CONFIG = {
       compParams: makeDefaultCompParams()
     })),
     masterLRVols: [0.85, 0.85],
-    // Tutti i 3 effetti master partono OFF e con MIX a 0.0 (nessun effetto attivo all'avvio)
     masterFx: {
       eq4: { on: false, mix: 0.0, bands: [0.5, 0.5, 0.5, 0.5] },
       comp4: { on: false, mix: 0.0, params: [0.5, 0.0, 0.3, 0.5] },
@@ -1823,7 +1816,6 @@ const SAMPLER_CONFIG = {
   let mCompDry, mCompWet, mComp;
   let mLimDry, mLimWet, mLimShaper;
   let gaterGain, vinylDelayNode, vinylFilterNode, vinylGain, convolver, revGain, padDelayNode, padDelayFb, masterAnalyser;
-  let stutterTimer = null;
   let stutterNode = null, stutterRingL = null, stutterRingR = null;
   let stutterWrite = 0, stutterRead = 0, stutterLength = 0, stutterLoopStart = 0, stutterLoopEnd = 0;
   let stutterAdjustTimer = null, stutterAdjustMode = false, stutterPointerX = 0;
@@ -1834,6 +1826,10 @@ const SAMPLER_CONFIG = {
   let meterPeakHoldUntil = 0;
   let meterClipHoldUntil = 0;
   let sidechainReleaseTimer = null;
+
+  const startScreen = document.getElementById('zjStartScreen');
+  const startHint = document.getElementById('zjStartHint');
+  let samplerStarted = false;
 
   const SCREEN_THEMES = {
     green: { bg:'#182b18', fg:'#5cff5c', dim:'#2b5c2b', grid:'rgba(92,255,92,.06)', glow:'rgba(92,255,92,.45)', wave:'#5cff5c', waveBright:'#9dff9d' },
@@ -1872,111 +1868,62 @@ const SAMPLER_CONFIG = {
   }
 
   function ensureAudio() {
-    if (!AudioCtx) return null;
-    if (!ctx) {
-      ctx = new AudioCtx();
-      ctx.onstatechange = () => {
-        if (ctx && ctx.state === 'suspended') resumeAudioFromGesture();
-      };
-      try {
-        const unlockBuffer = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * 0.5)), ctx.sampleRate);
-        const unlockSource = ctx.createBufferSource();
-        const unlockGain = ctx.createGain();
-        unlockGain.gain.value = 0;
-        unlockSource.buffer = unlockBuffer;
-        unlockSource.connect(unlockGain);
-        unlockGain.connect(ctx.destination);
-        unlockSource.onended = () => {
-          try { unlockSource.disconnect(); } catch (_) {}
-          try { unlockGain.disconnect(); } catch (_) {}
+    if (!AudioCtx) {
+      if (startHint) startHint.textContent = 'WEB AUDIO NON DISPONIBILE';
+      return null;
+    }
+    try {
+      if (!ctx) {
+        ctx = new AudioCtx();
+        ctx.onstatechange = () => {
+          if (ctx && ctx.state === 'suspended') resumeAudioFromGesture();
         };
-        unlockSource.start(0);
-      } catch (_) {}
+        setupMasterChain();
+        generateSynthBuffers();
+        startMasterMeter();
+      }
       resumeAudioFromGesture();
-      setupMasterChain();
-      generateSynthBuffers();
-      startMasterMeter();
-      resumeAudioFromGesture();
-    } else {
-      resumeAudioFromGesture();
+      if (!state.samplesLoading && !state.samplesLoadedOnce) {
+        state.samplesLoading = true;
+        preloadFactorySamples().finally(() => {
+          state.samplesLoadedOnce = true;
+          state.samplesLoading = false;
+        });
+      }
+      return ctx;
+    } catch (err) {
+      if (startHint) startHint.textContent = `ERR: ${err.message || err}`;
+      return null;
     }
-    if (!state.samplesLoading && !state.samplesLoadedOnce) {
-      state.samplesLoading = true;
-      preloadFactorySamples().finally(() => {
-        state.samplesLoading = false;
-        state.samplesLoadedOnce = true;
-      });
-    }
-    return ctx;
   }
 
   const unlockAudioOnGesture = () => {
-    const audio = ensureAudio();
-    resumeAudioFromGesture();
-    if (audio && audio.state !== 'running') {
-      requestAnimationFrame(() => {
-        if (ctx && ctx.state !== 'running') resumeAudioFromGesture();
-      });
-    }
-  };
-  document.addEventListener('pointerdown', unlockAudioOnGesture, { capture: true, passive: true });
-  document.addEventListener('touchstart', unlockAudioOnGesture, { capture: true, passive: true });
-  const unlockAudioOnRelease = () => {
     if (!ctx) return;
-    try {
-      const resumePromise = ctx.resume();
-      if (resumePromise && typeof resumePromise.catch === 'function') resumePromise.catch(() => {});
-    } catch (_) {}
+    resumeAudioFromGesture();
   };
-  document.addEventListener('touchend', unlockAudioOnRelease, { capture: true, passive: true });
-  document.addEventListener('pointerup', unlockAudioOnRelease, { capture: true, passive: true });
-  document.addEventListener('click', unlockAudioOnGesture, { capture: true, passive: true });
-  document.addEventListener('keydown', unlockAudioOnGesture, { capture: true });
+  document.addEventListener('pointerdown', unlockAudioOnGesture, { passive: true });
+  document.addEventListener('touchstart', unlockAudioOnGesture, { passive: true });
+  document.addEventListener('keydown', unlockAudioOnGesture);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && ctx && ctx.state !== 'running') resumeAudioFromGesture();
   });
 
-  const startScreen = document.getElementById('zjStartScreen');
-  const startHint = document.getElementById('zjStartHint');
-  let samplerStarted = false;
   const enterSampler = () => {
     if (samplerStarted) return;
     try {
       const audio = ensureAudio();
-      if (!audio) {
-        startHint.textContent = 'WEB AUDIO NON DISPONIBILE';
-        return;
+      if (!audio) return;
+
+      if (audio.state !== 'running') {
+        audio.resume().catch(() => {});
       }
-      let resumeTask = null;
-      if (audio.state !== 'running') resumeTask = audio.resume();
-      const testOsc = audio.createOscillator();
-      const testGain = audio.createGain();
-      testOsc.type = 'sine';
-      testOsc.frequency.value = 660;
-      testGain.gain.setValueAtTime(0.0001, audio.currentTime);
-      testGain.gain.exponentialRampToValueAtTime(0.055, audio.currentTime + 0.012);
-      testGain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.11);
-      testOsc.connect(testGain);
-      testGain.connect(audio.destination);
-      testOsc.start();
-      testOsc.stop(audio.currentTime + 0.12);
-      const finishEntry = () => {
-        if (audio.state === 'running') {
-          samplerStarted = true;
-          startHint.textContent = 'AUDIO READY';
-          startScreen.classList.add('is-leaving');
-          setTimeout(() => { startScreen.style.display = 'none'; }, 240);
-        } else {
-          startHint.textContent = 'TOCCA ANCORA PER ATTIVARE AUDIO';
-        }
-      };
-      if (resumeTask && typeof resumeTask.then === 'function') {
-        resumeTask.then(finishEntry).catch(() => { startHint.textContent = 'TOCCA ANCORA PER ATTIVARE AUDIO'; });
-      } else {
-        finishEntry();
-      }
+
+      samplerStarted = true;
+      startHint.textContent = audio.state === 'running' ? 'AUDIO READY' : 'READY (TAP PAD)';
+      startScreen.classList.add('is-leaving');
+      setTimeout(() => { startScreen.style.display = 'none'; }, 240);
     } catch (error) {
-      startHint.textContent = 'AVVIO AUDIO NON RIUSCITO · RITENTA';
+      startHint.textContent = `ERR: ${error.message || error}`;
     }
   };
   startScreen.addEventListener('click', enterSampler);
@@ -2068,8 +2015,6 @@ const SAMPLER_CONFIG = {
 
   function applyMasterRackNodes(nodes, nowTime) {
     const mfx = state.masterFx;
-
-    // 1) EQ-4B con ON/OFF e MIX
     const eqOn = Boolean(mfx.eq4.on);
     const eqMix = eqOn ? Math.max(0, Math.min(1, mfx.eq4.mix)) : 0;
     const [g1, g2, g3, g4] = mfx.eq4.bands;
@@ -2080,7 +2025,6 @@ const SAMPLER_CONFIG = {
     nodes.eqDry.gain.setTargetAtTime(1 - eqMix, nowTime, 0.01);
     nodes.eqWet.gain.setTargetAtTime(eqMix, nowTime, 0.01);
 
-    // 2) M-COMP con ON/OFF e MIX
     const compOn = Boolean(mfx.comp4.on);
     const compMix = compOn ? Math.max(0, Math.min(1, mfx.comp4.mix)) : 0;
     const [thr, rat, atk, rel] = mfx.comp4.params;
@@ -2091,7 +2035,6 @@ const SAMPLER_CONFIG = {
     nodes.compDry.gain.setTargetAtTime(1 - compMix, nowTime, 0.01);
     nodes.compWet.gain.setTargetAtTime(compMix, nowTime, 0.01);
 
-    // 3) LIMIT con ON/OFF e MIX
     const limOn = Boolean(mfx.lim4.on);
     const limMix = limOn ? Math.max(0, Math.min(1, mfx.lim4.mix)) : 0;
     const [ceilN, gainN] = mfx.lim4.params;
@@ -2143,7 +2086,6 @@ const SAMPLER_CONFIG = {
     masterFilterNode.Q.value = 1.1;
     masterFilterNode.frequency.value = 120 * Math.pow(160, state.masterFilter);
 
-    // Rack EQ-4B parallelo (Dry/Wet)
     const rackIn = ctx.createGain();
     mEqDry = ctx.createGain();
     mEqWet = ctx.createGain();
@@ -2156,7 +2098,6 @@ const SAMPLER_CONFIG = {
     rackIn.connect(mEq1); mEq1.connect(mEq2); mEq2.connect(mEq3); mEq3.connect(mEq4); mEq4.connect(mEqWet);
     mEqDry.connect(eqSum); mEqWet.connect(eqSum);
 
-    // Rack M-COMP parallelo (Dry/Wet)
     mCompDry = ctx.createGain();
     mCompWet = ctx.createGain();
     mComp = ctx.createDynamicsCompressor();
@@ -2165,7 +2106,6 @@ const SAMPLER_CONFIG = {
     eqSum.connect(mComp); mComp.connect(mCompWet);
     mCompDry.connect(compSum); mCompWet.connect(compSum);
 
-    // Rack LIMIT parallelo (Dry/Wet)
     mLimShaper = ctx.createWaveShaper();
     mLimShaper.oversample = '4x';
     mLimDry = ctx.createGain();
@@ -2175,7 +2115,6 @@ const SAMPLER_CONFIG = {
     compSum.connect(mLimShaper); mLimShaper.connect(mLimWet);
     mLimDry.connect(limSum); mLimWet.connect(limSum);
 
-    // Vinyl Brake is a post-mix effect. It must never alter pad sources or transport time.
     vinylDelayNode = ctx.createDelay(1.0);
     vinylDelayNode.delayTime.value = 0.002;
     vinylFilterNode = ctx.createBiquadFilter();
@@ -2185,7 +2124,6 @@ const SAMPLER_CONFIG = {
     vinylGain = ctx.createGain();
     vinylGain.gain.value = 1.0;
 
-    // Beat-repeat sul bus stereo MASTER: cattura il mix completo e ripete l'ultimo loop.
     const ringSize = Math.ceil(ctx.sampleRate * 64);
     stutterRingL = new Float32Array(ringSize);
     stutterRingR = new Float32Array(ringSize);
@@ -2216,7 +2154,7 @@ const SAMPLER_CONFIG = {
         }
       }
     };
-    stutterNode.connect(ctx.destination);
+
     masterGain = ctx.createGain();
     masterGain.gain.value = state.masterVol;
 
@@ -2246,7 +2184,6 @@ const SAMPLER_CONFIG = {
     vinylDelayNode.connect(vinylFilterNode);
     vinylFilterNode.connect(vinylGain);
     vinylGain.connect(stutterNode);
-    stutterNode.disconnect();
     stutterNode.connect(masterGain);
     masterGain.connect(masterAnalyser);
     masterGain.connect(masterSplitter);
@@ -2381,9 +2318,7 @@ const SAMPLER_CONFIG = {
           meterPeakVal = Math.max(pct, meterPeakVal - 1.6);
         }
 
-        if (peak >= 0.995) {
-          meterClipHoldUntil = now + 1400;
-        }
+        if (peak >= 0.995) meterClipHoldUntil = now + 1400;
 
         fillEl.style.width = `${pct.toFixed(1)}%`;
         if (meterPeakVal > 1) {
@@ -2401,17 +2336,13 @@ const SAMPLER_CONFIG = {
 
       if (state.mixerOpen) {
         if (state.mixerMasterOpen) {
-          const mCanvas = document.getElementById('masterScopeCanvas');
-          renderDigitalScopeCanvas(mCanvas, masterAnalyser, masterAnalyserL, masterAnalyserR, true);
+          renderDigitalScopeCanvas(document.getElementById('masterScopeCanvas'), masterAnalyser, masterAnalyserL, masterAnalyserR, true);
         } else {
-          const gCanvas = document.getElementById('groupScopeCanvas');
-          renderDigitalScopeCanvas(gCanvas, groupAnalyser, null, null, false);
+          renderDigitalScopeCanvas(document.getElementById('groupScopeCanvas'), groupAnalyser, null, null, false);
         }
       }
-
       meterRafId = requestAnimationFrame(renderMeter);
     };
-
     meterRafId = requestAnimationFrame(renderMeter);
   }
 
@@ -2438,15 +2369,11 @@ const SAMPLER_CONFIG = {
       (t) => Math.sin(2 * Math.PI * 420 * t) * Math.exp(-t * 28),
       (t) => (Math.random() * 2 - 1) * Math.exp(-t * 2.5)
     ];
-
     specs.forEach((fn, idx) => {
       const len = Math.floor(sr * 0.9);
       const buf = ctx.createBuffer(1, len, sr);
       const data = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) {
-        const raw = fn(i / sr);
-        data[i] = Math.round(raw * 127) / 127;
-      }
+      for (let i = 0; i < len; i++) data[i] = Math.round(fn(i / sr) * 127) / 127;
       state.banks[0][idx].buffer = buf;
     });
   }
@@ -2458,7 +2385,6 @@ const SAMPLER_CONFIG = {
     document.getElementById('lcdPad').textContent = `PAD ${String(padIdx + 1).padStart(2, '0')} [${p.name}]`;
     document.getElementById('lcdBpm').textContent = `${state.bpm}`;
     lcd.classList.add('wave-mode');
-
     canvas.style.display = 'block';
     const draw = () => {
       const rect = canvas.getBoundingClientRect();
@@ -2467,16 +2393,13 @@ const SAMPLER_CONFIG = {
       const cssH = Math.max(10, rect.height || 13);
       const w = Math.max(10, Math.floor(cssW * dpr));
       const h = Math.max(10, Math.floor(cssH * dpr));
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
-      }
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       const g = canvas.getContext('2d');
       if (!g) return;
       g.clearRect(0, 0, w, h);
 
       const rootStyle = getComputedStyle(document.documentElement);
-      const waveColor = rootStyle.getPropertyValue('--lcd-wave').trim() || rootStyle.getPropertyValue('--lcd-fg').trim() || '#5cff5c';
+      const waveColor = rootStyle.getPropertyValue('--lcd-wave').trim() || '#5cff5c';
       const brightColor = rootStyle.getPropertyValue('--lcd-wave-bright').trim() || waveColor;
       const fgColor = rootStyle.getPropertyValue('--lcd-fg').trim() || waveColor;
       const dimColor = rootStyle.getPropertyValue('--lcd-dim').trim() || fgColor;
@@ -2485,19 +2408,15 @@ const SAMPLER_CONFIG = {
       const left = Math.min(startX, endX), right = Math.max(startX, endX);
       const midY = h / 2;
 
-      g.fillStyle = fgColor;
-      g.globalAlpha = 0.12;
+      g.fillStyle = fgColor; g.globalAlpha = 0.12;
       g.fillRect(left, 0, Math.max(1, right - left), h);
-      g.globalAlpha = 0.32;
-      g.strokeStyle = fgColor;
-      g.lineWidth = Math.max(1, dpr);
+      g.globalAlpha = 0.32; g.strokeStyle = fgColor; g.lineWidth = Math.max(1, dpr);
       g.beginPath(); g.moveTo(0, midY); g.lineTo(w, midY); g.stroke();
       g.globalAlpha = 1;
 
       if (p.buffer && p.buffer.length) {
         const channels = Array.from({length:p.buffer.numberOfChannels}, (_,i)=>p.buffer.getChannelData(i));
         const samplesPerPixel = p.buffer.length / w;
-        g.lineWidth = Math.max(1, dpr);
         for (let x = 0; x < w; x++) {
           const from = Math.floor(x * samplesPerPixel);
           const to = Math.max(from + 1, Math.floor((x + 1) * samplesPerPixel));
@@ -2509,22 +2428,12 @@ const SAMPLER_CONFIG = {
           }
           if (max < min) { min = 0; max = 0; }
           g.fillStyle = (x >= left && x <= right) ? waveColor : dimColor;
-          const yTop = midY - max * (midY - 1);
-          const barH = Math.max(1, (max - min) * (midY - 1));
-          g.fillRect(x, yTop, Math.max(1, dpr), barH);
+          g.fillRect(x, midY - max * (midY - 1), Math.max(1, dpr), Math.max(1, (max - min) * (midY - 1)));
         }
-      } else {
-        g.strokeStyle = fgColor;
-        g.globalAlpha = 0.45;
-        g.beginPath(); g.moveTo(0, midY); g.lineTo(w, midY); g.stroke();
-        g.globalAlpha = 1;
       }
-
-      g.strokeStyle = brightColor;
-      g.lineWidth = Math.max(1.5, dpr * 1.5);
+      g.strokeStyle = brightColor; g.lineWidth = Math.max(1.5, dpr * 1.5);
       g.setLineDash([]); g.beginPath(); g.moveTo(startX, 0); g.lineTo(startX, h); g.stroke();
-      g.setLineDash([3 * dpr, 2 * dpr]);
-      g.beginPath(); g.moveTo(endX, 0); g.lineTo(endX, h); g.stroke();
+      g.setLineDash([3 * dpr, 2 * dpr]); g.beginPath(); g.moveTo(endX, 0); g.lineTo(endX, h); g.stroke();
       g.setLineDash([]);
     };
     requestAnimationFrame(draw);
@@ -2533,9 +2442,7 @@ const SAMPLER_CONFIG = {
   function decodeAiff(arrayBuffer) {
     const view = new DataView(arrayBuffer);
     const readId = (offset) => String.fromCharCode(view.getUint8(offset), view.getUint8(offset+1), view.getUint8(offset+2), view.getUint8(offset+3));
-    if (arrayBuffer.byteLength < 54 || readId(0) !== 'FORM' || !['AIFF','AIFC'].includes(readId(8))) {
-      throw new Error('File non AIFF valido');
-    }
+    if (arrayBuffer.byteLength < 54 || readId(0) !== 'FORM' || !['AIFF','AIFC'].includes(readId(8))) throw new Error('File non AIFF valido');
     const formType = readId(8);
     let channels = 0, frames = 0, bits = 0, sampleRate = 0, compression = 'NONE', soundOffset = -1, soundSize = 0;
     for (let pos = 12; pos + 8 <= view.byteLength;) {
@@ -2557,12 +2464,9 @@ const SAMPLER_CONFIG = {
     }
     if (!channels || !frames || !sampleRate || soundOffset < 0) throw new Error('AIFF senza dati audio');
     const little = compression === 'sowt';
-    const isFloat = compression === 'fl32' || compression === 'FL32' || compression === 'fl64' || compression === 'FL64';
-    if (!(compression === 'NONE' || compression === 'twos' || little || isFloat)) throw new Error(`Compressione AIFF non supportata: ${compression}`);
+    const isFloat = ['fl32','FL32','fl64','FL64'].includes(compression);
     const bytesPerSample = bits / 8;
-    if (![1,2,3,4,8].includes(bytesPerSample) || (isFloat && ![32,64].includes(bits))) throw new Error('Profondità AIFF non supportata');
     const maxFrames = Math.min(frames, Math.floor(soundSize / (channels * bytesPerSample)));
-    if (!maxFrames) throw new Error('AIFF vuoto');
     const audio = ctx.createBuffer(channels, maxFrames, sampleRate);
     const readSample = (offset) => {
       if (isFloat) return bits === 32 ? view.getFloat32(offset, little) : view.getFloat64(offset, little);
@@ -2575,43 +2479,25 @@ const SAMPLER_CONFIG = {
     };
     for (let ch=0; ch<channels; ch++) {
       const out = audio.getChannelData(ch);
-      for (let i=0;i<maxFrames;i++) {
-        const offset = soundOffset + (i*channels + ch)*bytesPerSample;
-        out[i] = Math.max(-1, Math.min(1, readSample(offset) || 0));
-      }
+      for (let i=0;i<maxFrames;i++) out[i] = Math.max(-1, Math.min(1, readSample(soundOffset + (i*channels + ch)*bytesPerSample) || 0));
     }
     return audio;
   }
 
   async function decodeAudioBytes(bytes, hintName = '') {
-    try {
-      return await ctx.decodeAudioData(bytes.slice(0));
-    } catch (decodeError) {
+    try { return await ctx.decodeAudioData(bytes.slice(0)); }
+    catch (decodeError) {
       const ext = (hintName.split('.').pop() || '').toLowerCase();
-      if (['aif','aiff','aifc'].includes(ext) || (bytes.byteLength >= 12 && String.fromCharCode(...new Uint8Array(bytes,0,4)) === 'FORM')) {
-        return decodeAiff(bytes);
-      }
+      if (['aif','aiff','aifc'].includes(ext) || (bytes.byteLength >= 12 && String.fromCharCode(...new Uint8Array(bytes,0,4)) === 'FORM')) return decodeAiff(bytes);
       throw decodeError;
     }
   }
 
-  function hasAnySoloPad() {
-    return state.banks.some(bank => bank.some(p => Boolean(p.solo)));
-  }
-
-  function isPadAudible(pad) {
-    if (!pad || !pad.buffer || pad.muted) return false;
-    if (hasAnySoloPad()) return Boolean(pad.solo);
-    return true;
-  }
-
-  function getGroupIndexForPad(padIdx) {
-    return Math.min(3, Math.floor(padIdx / 3));
-  }
-
+  function hasAnySoloPad() { return state.banks.some(bank => bank.some(p => Boolean(p.solo))); }
+  function isPadAudible(pad) { return Boolean(pad && pad.buffer && !pad.muted && (!hasAnySoloPad() || pad.solo)); }
+  function getGroupIndexForPad(padIdx) { return Math.min(3, Math.floor(padIdx / 3)); }
   function getPadEffectiveGain(pad, bankIdx, padIdx) {
-    const grpIdx = getGroupIndexForPad(padIdx);
-    const grpVol = state.masterGroupVols[grpIdx] ?? 0.85;
+    const grpVol = state.masterGroupVols[getGroupIndexForPad(padIdx)] ?? 0.85;
     const lrAvg = ((state.masterLRVols[0] ?? 0.85) + (state.masterLRVols[1] ?? 0.85)) * 0.5;
     const isScTarget = state.sidechainSource && !(state.sidechainSource.bankIdx === bankIdx && state.sidechainSource.padIdx === padIdx);
     const duckMult = isScTarget ? Math.max(0.15, 1.0 - state.sidechainDuckAmt) : 1.0;
@@ -2641,10 +2527,7 @@ const SAMPLER_CONFIG = {
     syncChokeButton();
     setLcd(`BANK ${bankIdx + 1} SELECTED`);
   }
-
-  document.querySelectorAll('.bank-btn').forEach(btn => {
-    btn.addEventListener('click', () => selectBank(Number(btn.dataset.bank)));
-  });
+  document.querySelectorAll('.bank-btn').forEach(btn => btn.addEventListener('click', () => selectBank(Number(btn.dataset.bank))));
 
   function saveActiveScene() {
     const scene = state.scenes[state.activeScene];
@@ -2655,10 +2538,7 @@ const SAMPLER_CONFIG = {
   }
 
   function loadScene(index) {
-    if (state.seq.recording || state.seq.countingIn) {
-      setLcd('STOP REC BEFORE SCENE');
-      return;
-    }
+    if (state.seq.recording || state.seq.countingIn) { setLcd('STOP REC BEFORE SCENE'); return; }
     saveActiveScene();
     state.activeScene = index;
     const scene = state.scenes[index];
@@ -2675,16 +2555,12 @@ const SAMPLER_CONFIG = {
     document.getElementById('sceneStatus').textContent = `${letter} · ${scene.events.length ? scene.events.length + ' HITS' : 'EMPTY'}`;
     setLcd(`SCENE ${letter} READY`);
   }
-
-  document.querySelectorAll('.scene-btn').forEach(btn => {
-    btn.addEventListener('click', () => loadScene(Number(btn.dataset.scene)));
-  });
+  document.querySelectorAll('.scene-btn').forEach(btn => btn.addEventListener('click', () => loadScene(Number(btn.dataset.scene))));
 
   async function preloadFactorySamples() {
     if (!ctx) return;
     const jobs = [];
     let totalLoaded = 0;
-
     for (let bankIdx = 0; bankIdx < SAMPLER_CONFIG.bankCount; bankIdx++) {
       const bankNumber = bankIdx + 1;
       for (let i = SAMPLER_CONFIG.sampleFirstNumber; i <= SAMPLER_CONFIG.sampleLastNumber; i++) {
@@ -2713,7 +2589,6 @@ const SAMPLER_CONFIG = {
         })());
       }
     }
-
     await Promise.all(jobs);
     renderBankPadsUI();
     populateSidechainSelect();
@@ -2729,30 +2604,23 @@ const SAMPLER_CONFIG = {
     osc.frequency.setValueAtTime(accent ? 1320 : 880, now);
     gain.gain.setValueAtTime(0.18, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-    osc.connect(gain);
-    gain.connect(masterGain);
-    osc.start(now);
-    osc.stop(now + 0.05);
+    osc.connect(gain); gain.connect(masterGain);
+    osc.start(now); osc.stop(now + 0.05);
   }
 
   function applyMasterVinylBrake(active) {
     if (!ctx || !vinylDelayNode || !vinylFilterNode || !vinylGain) return;
     const now = ctx.currentTime;
     const duration = 0.25 + Math.max(0, Math.min(1, state.fx.vinyl.p1)) * 1.15;
-
-    // Cancel previous automation before scheduling a new gesture. This keeps the
-    // AudioParam event queues bounded even after hundreds of brake presses.
     vinylFilterNode.frequency.cancelScheduledValues(now);
     vinylGain.gain.cancelScheduledValues(now);
     vinylDelayNode.delayTime.cancelScheduledValues(now);
-
     if (!active) {
       vinylFilterNode.frequency.setTargetAtTime(18000, now, 0.055);
       vinylGain.gain.setTargetAtTime(1, now, 0.055);
       vinylDelayNode.delayTime.setTargetAtTime(0.002, now, 0.055);
       return;
     }
-
     const initialCutoff = Math.max(1800, 18000 * (1 - state.fx.vinyl.p2 * 0.72));
     const targetDelay = 0.027 + Math.max(0, Math.min(1, state.fx.vinyl.p3)) * 0.055;
     vinylFilterNode.frequency.setValueAtTime(initialCutoff, now);
@@ -2761,9 +2629,6 @@ const SAMPLER_CONFIG = {
     vinylGain.gain.linearRampToValueAtTime(0.035, now + duration);
     vinylDelayNode.delayTime.setValueAtTime(Math.max(0.002, vinylDelayNode.delayTime.value || 0.002), now);
     vinylDelayNode.delayTime.linearRampToValueAtTime(targetDelay, now + duration);
-
-    // Shape the initial tone independently from the dry/master filter path.
-    vinylFilterNode.frequency.setValueAtTime(initialCutoff, now);
   }
 
   function refreshActiveVoicesGain() {
@@ -2772,8 +2637,7 @@ const SAMPLER_CONFIG = {
     state.banks.forEach((bank, bIdx) => {
       bank.forEach((pad, pIdx) => {
         if (pad.activeVoice && pad.activeVoice.vca) {
-          const eff = getPadEffectiveGain(pad, bIdx, pIdx);
-          pad.activeVoice.vca.gain.setTargetAtTime(eff, now, 0.015);
+          pad.activeVoice.vca.gain.setTargetAtTime(getPadEffectiveGain(pad, bIdx, pIdx), now, 0.015);
         }
       });
     });
@@ -2786,26 +2650,18 @@ const SAMPLER_CONFIG = {
     eqLow.gain.value = eq.active ? (eq.p1 - 0.5) * 24 : 0;
     eqMid.gain.value = eq.active ? (eq.p2 - 0.5) * 24 : 0;
     eqHigh.gain.value = eq.active ? (eq.p3 - 0.5) * 24 : 0;
-
-    if (groupBusNodes.length) {
-      applyGroupBusParamsToList(groupBusNodes);
-    }
-
-    const baseFreq = 120 * Math.pow(160, state.masterFilter);
-    masterFilterNode.frequency.setTargetAtTime(baseFreq, now, 0.015);
+    if (groupBusNodes.length) applyGroupBusParamsToList(groupBusNodes);
+    masterFilterNode.frequency.setTargetAtTime(120 * Math.pow(160, state.masterFilter), now, 0.015);
     revGain.gain.value = state.revSend;
     if (padDelayNode) padDelayNode.delayTime.value = (60 / state.bpm) * 0.75;
     if (padDelayFb) padDelayFb.gain.value = 0.35;
-
     if (mEq1 && mComp && mLimShaper) {
       applyMasterRackNodes({
-        eq1: mEq1, eq2: mEq2, eq3: mEq3, eq4: mEq4,
-        eqDry: mEqDry, eqWet: mEqWet,
+        eq1: mEq1, eq2: mEq2, eq3: mEq3, eq4: mEq4, eqDry: mEqDry, eqWet: mEqWet,
         comp: mComp, compDry: mCompDry, compWet: mCompWet,
         limShaper: mLimShaper, limDry: mLimDry, limWet: mLimWet
       }, now);
     }
-
     masterGain.gain.value = state.masterVol;
     refreshActiveVoicesGain();
   }
@@ -2818,8 +2674,7 @@ const SAMPLER_CONFIG = {
     stutterLoopEnd = stutterWrite;
     stutterLoopStart = (stutterLoopEnd - stutterLength + (stutterRingL?.length || 1)) % (stutterRingL?.length || 1);
     stutterRead = stutterLoopStart;
-    const label = beats < 1 ? (beats === 0.25 ? '1/4' : '1/2') : String(beats);
-    if (announce) setLcd(`STUTTER LOOP ${label} BEAT`);
+    if (announce) setLcd(`STUTTER LOOP ${beats < 1 ? (beats === 0.25 ? '1/4' : '1/2') : String(beats)} BEAT`);
   }
 
   function startStutter() {
@@ -2835,32 +2690,25 @@ const SAMPLER_CONFIG = {
     stutterLength = 0;
   }
 
-  // Swing rimosso: la manopola precedentemente dedicata allo swing ora controlla il PAN.
-  function getSwungBeatOffset(beatOffset, swingAmount) {
-    return beatOffset;
-  }
+  function getSwungBeatOffset(beatOffset) { return beatOffset; }
 
   function triggerSidechainDuck() {
     if (!state.sidechainSource || !ctx) return;
-    const srcBank = state.banks[state.sidechainSource.bankIdx];
-    const srcPad = srcBank && srcBank[state.sidechainSource.padIdx];
+    const srcPad = (state.banks[state.sidechainSource.bankIdx] || [])[state.sidechainSource.padIdx];
     const ratioVal = srcPad && srcPad.compParams ? srcPad.compParams.ratio : 0.4;
     const relVal = srcPad && srcPad.compParams ? srcPad.compParams.release : 0.5;
-    const amt = Math.min(0.85, 0.35 + ratioVal * 0.5);
-    state.sidechainDuckAmt = amt;
+    state.sidechainDuckAmt = Math.min(0.85, 0.35 + ratioVal * 0.5);
     refreshActiveVoicesGain();
-    const relSec = 0.05 + relVal * 0.35;
     if (sidechainReleaseTimer) clearTimeout(sidechainReleaseTimer);
     sidechainReleaseTimer = setTimeout(() => {
       sidechainReleaseTimer = null;
       state.sidechainDuckAmt = 0;
       refreshActiveVoicesGain();
-    }, relSec * 1000);
+    }, (0.05 + relVal * 0.35) * 1000);
   }
 
   function buildPerPadVoiceChain(targetCtx, pad, padIdx, vcaNode, destinationGroupInput, destinationDelayNode, startTimeSec) {
     let curNode = vcaNode;
-
     if (pad.compOn) {
       const cp = pad.compParams || makeDefaultCompParams();
       const padComp = targetCtx.createDynamicsCompressor();
@@ -2870,11 +2718,8 @@ const SAMPLER_CONFIG = {
       padComp.release.value = 0.04 + cp.release * 0.45;
       const makeupGain = targetCtx.createGain();
       makeupGain.gain.value = 0.7 + cp.makeup * 0.8;
-      curNode.connect(padComp);
-      padComp.connect(makeupGain);
-      curNode = makeupGain;
+      curNode.connect(padComp); padComp.connect(makeupGain); curNode = makeupGain;
     }
-
     if (pad.clipOn) {
       const clp = pad.clipParams || makeDefaultClipParams();
       const padClip = targetCtx.createWaveShaper();
@@ -2882,39 +2727,25 @@ const SAMPLER_CONFIG = {
       padClip.oversample = '4x';
       const wet = Math.max(0, Math.min(1, clp.mix));
       const outTrim = 0.5 + clp.out * 1.0;
-      const dryG = targetCtx.createGain();
-      dryG.gain.value = (1 - wet) * outTrim;
-      const wetG = targetCtx.createGain();
-      wetG.gain.value = wet * outTrim;
-      const sumG = targetCtx.createGain();
-      sumG.gain.value = 1.0;
-
-      curNode.connect(dryG);
-      curNode.connect(padClip);
-      padClip.connect(wetG);
-      dryG.connect(sumG);
-      wetG.connect(sumG);
-      curNode = sumG;
+      const dryG = targetCtx.createGain(); dryG.gain.value = (1 - wet) * outTrim;
+      const wetG = targetCtx.createGain(); wetG.gain.value = wet * outTrim;
+      const sumG = targetCtx.createGain(); sumG.gain.value = 1.0;
+      curNode.connect(dryG); curNode.connect(padClip); padClip.connect(wetG);
+      dryG.connect(sumG); wetG.connect(sumG); curNode = sumG;
     }
-
     const panNode = targetCtx.createStereoPanner ? targetCtx.createStereoPanner() : null;
     if (panNode) {
       const lrBias = ((state.masterLRVols[1] ?? 0.85) - (state.masterLRVols[0] ?? 0.85)) * 0.5;
       panNode.pan.value = Math.max(-1, Math.min(1, (pad.pan - 0.5) * 2 + lrBias));
-      curNode.connect(panNode);
-      curNode = panNode;
+      curNode.connect(panNode); curNode = panNode;
     }
-
     curNode.connect(destinationGroupInput);
-
     const delayAmt = Math.max(0, Math.min(1, pad.delay || 0));
     if (delayAmt > 0.001 && destinationDelayNode) {
       const sendGain = targetCtx.createGain();
       sendGain.gain.setValueAtTime(delayAmt * 0.85, startTimeSec);
-      curNode.connect(sendGain);
-      sendGain.connect(destinationDelayNode);
+      curNode.connect(sendGain); sendGain.connect(destinationDelayNode);
     }
-
     return { panNode };
   }
 
@@ -2923,32 +2754,22 @@ const SAMPLER_CONFIG = {
     const targetBank = state.banks[bankIdx] || state.pads;
     const p = targetBank[idx];
     if (!p || !p.buffer) return;
-
-    if (state.sidechainSource && state.sidechainSource.bankIdx === bankIdx && state.sidechainSource.padIdx === idx) {
-      triggerSidechainDuck();
-    }
-
+    if (state.sidechainSource && state.sidechainSource.bankIdx === bankIdx && state.sidechainSource.padIdx === idx) triggerSidechainDuck();
     if (!fromSeq && state.seq.recording && !state.seq.countingIn) {
       if (state.seq.lastTickTime) {
         const hitNow = performance.now();
-        const hitDelta = Math.max(0, (hitNow - state.seq.lastTickTime) / 1000);
-        state.seq.beatPosition += hitDelta * state.bpm / 60;
+        state.seq.beatPosition += Math.max(0, (hitNow - state.seq.lastTickTime) / 1000) * state.bpm / 60;
         state.seq.lastTickTime = hitNow;
       }
       const maxBeats = LOOP_BAR_OPTIONS[state.seq.barsIdx] * 4;
-      const beatPos = state.seq.beatPosition % maxBeats;
-      const isOverdubCycle = state.seq.takeCompletedCycle >= 0 && Math.floor(state.seq.beatPosition / maxBeats) > state.seq.takeCompletedCycle;
       state.seq.rawEvents.push({
-        padIdx: idx,
-        bankIdx,
-        beatOffset: beatPos,
-        newTake: isOverdubCycle
+        padIdx: idx, bankIdx,
+        beatOffset: state.seq.beatPosition % maxBeats,
+        newTake: state.seq.takeCompletedCycle >= 0 && Math.floor(state.seq.beatPosition / maxBeats) > state.seq.takeCompletedCycle
       });
       applyQuantization();
     }
-
     if (!isPadAudible(p)) return;
-
     if (p.chokeGroup > 0) {
       targetBank.forEach((other, otherIdx) => {
         if (otherIdx !== idx && other.chokeGroup === p.chokeGroup && other.activeVoice) {
@@ -2957,44 +2778,25 @@ const SAMPLER_CONFIG = {
         }
       });
     }
-    if (p.activeVoice) {
-      try { p.activeVoice.src.stop(); } catch (_) {}
-    }
-
+    if (p.activeVoice) { try { p.activeVoice.src.stop(); } catch (_) {} }
     const src = ctx.createBufferSource();
     src.buffer = p.buffer;
-    const semitones = (p.pitch - 0.5) * 24;
-    const baseRate = Math.pow(2, semitones / 12);
-    src.playbackRate.value = baseRate;
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
+    src.playbackRate.value = Math.pow(2, ((p.pitch - 0.5) * 24) / 12);
+    const filter = ctx.createBiquadFilter(); filter.type = 'lowpass';
     filter.frequency.value = 120 * Math.pow(160, p.filter);
-
     const vca = ctx.createGain();
     const now = ctx.currentTime;
     const decTime = 0.05 + p.decay * 1.4;
     const gainLevel = getPadEffectiveGain(p, bankIdx, idx);
     vca.gain.setValueAtTime(gainLevel, now);
     vca.gain.setTargetAtTime(Math.max(0.001, gainLevel * p.sustain), now + 0.01, decTime * 0.35);
-
-    src.connect(filter);
-    filter.connect(vca);
-
-    const grpIdx = getGroupIndexForPad(idx);
-    const destGrp = groupBusNodes[grpIdx] ? groupBusNodes[grpIdx].input : eqLow;
+    src.connect(filter); filter.connect(vca);
+    const destGrp = groupBusNodes[getGroupIndexForPad(idx)] ? groupBusNodes[getGroupIndexForPad(idx)].input : eqLow;
     const { panNode } = buildPerPadVoiceChain(ctx, p, idx, vca, destGrp, padDelayNode, now);
-
     const dur = p.buffer.duration;
-    const startOffset = Math.min(p.start, p.end) * dur;
-    const playLen = Math.max(0.01, (Math.max(p.start, p.end) - Math.min(p.start, p.end)) * dur);
-
-    src.start(now, startOffset, playLen);
+    src.start(now, Math.min(p.start, p.end) * dur, Math.max(0.01, (Math.max(p.start, p.end) - Math.min(p.start, p.end)) * dur));
     p.activeVoice = { src, vca, filter, panNode };
-
-    src.onended = () => {
-      if (p.activeVoice && p.activeVoice.src === src) p.activeVoice = null;
-    };
+    src.onended = () => { if (p.activeVoice && p.activeVoice.src === src) p.activeVoice = null; };
   }
 
   function applyQuantization(onlyNewTake = false) {
@@ -3005,15 +2807,10 @@ const SAMPLER_CONFIG = {
       Number.isInteger(ev.bankIdx ?? 0) && (ev.bankIdx ?? 0) >= 0 && (ev.bankIdx ?? 0) < state.banks.length &&
       Number.isFinite(ev.beatOffset) && ev.beatOffset >= 0
     );
-    if (qDiv === 0) {
-      state.seq.events = validEvents.map(ev => ({ ...ev, bankIdx: ev.bankIdx ?? 0 }));
-      return;
-    }
+    if (qDiv === 0) { state.seq.events = validEvents.map(ev => ({ ...ev, bankIdx: ev.bankIdx ?? 0 })); return; }
     const stepBeats = 4 / qDiv;
     state.seq.events = validEvents.map(ev => {
-      if (onlyNewTake && !ev.newTake) {
-        return { ...ev };
-      }
+      if (onlyNewTake && !ev.newTake) return { ...ev };
       let snapped = Math.round(ev.beatOffset / stepBeats) * stepBeats;
       if (snapped >= maxBeats) snapped = 0;
       return { padIdx: ev.padIdx, bankIdx: ev.bankIdx ?? 0, beatOffset: snapped, newTake: ev.newTake };
@@ -3030,240 +2827,115 @@ const SAMPLER_CONFIG = {
 
   function startSeqLoop() {
     if (state.seq.rafId) cancelAnimationFrame(state.seq.rafId);
-    state.seq.lastCycle = -1;
-    state.seq.lastSeqBeat = -1;
-    state.seq.lastProcessedBeat = -0.000001;
-    state.seq.lastCountBeat = -1;
-    state.seq.lastDisplayBeat = -1;
-    state.seq.triggeredInCycle.clear();
-
+    state.seq.lastCycle = -1; state.seq.lastSeqBeat = -1; state.seq.lastProcessedBeat = -0.000001;
+    state.seq.lastCountBeat = -1; state.seq.lastDisplayBeat = -1; state.seq.triggeredInCycle.clear();
     const tick = (now) => {
-      if (!state.seq.playing && !state.seq.recording && !state.seq.countingIn) {
-        state.seq.rafId = null;
-        return;
-      }
-
+      if (!state.seq.playing && !state.seq.recording && !state.seq.countingIn) { state.seq.rafId = null; return; }
       if (state.seq.countingIn) {
         if (!state.seq.countInLastTickTime) state.seq.countInLastTickTime = now;
-        const countDelta = Math.max(0, (now - state.seq.countInLastTickTime) / 1000);
-        state.seq.countInBeatPosition += countDelta * state.bpm / 60;
+        state.seq.countInBeatPosition += Math.max(0, (now - state.seq.countInLastTickTime) / 1000) * state.bpm / 60;
         state.seq.countInLastTickTime = now;
         const beatIdx = Math.floor(state.seq.countInBeatPosition);
-
         if (beatIdx < 4) {
-          if (beatIdx !== state.seq.lastCountBeat) {
-            state.seq.lastCountBeat = beatIdx;
-            playMetronomeClick(beatIdx === 0);
-            setLcd(`COUNT-IN: ${beatIdx + 1} / 4`);
-          }
-          state.seq.rafId = requestAnimationFrame(tick);
-          return;
-        } else {
-          state.seq.countingIn = false;
-          state.seq.armed = false;
-          state.seq.recording = true;
-          state.seq.playing = true;
-          state.seq.startTime = now;
-          state.seq.beatPosition = 0;
-          state.seq.recordingStartCycle = 0;
-          state.seq.takeCompletedCycle = -1;
-          state.seq.lastTickTime = now;
-          state.seq.lastCycle = -1;
-          state.seq.lastSeqBeat = -1;
-          state.seq.lastProcessedBeat = -0.000001;
-          state.seq.triggeredInCycle.clear();
-          updateTransportUI();
-          setLcd(`REC... MAX ${LOOP_BAR_OPTIONS[state.seq.barsIdx]} BARS`);
+          if (beatIdx !== state.seq.lastCountBeat) { state.seq.lastCountBeat = beatIdx; playMetronomeClick(beatIdx === 0); setLcd(`COUNT-IN: ${beatIdx + 1} / 4`); }
+          state.seq.rafId = requestAnimationFrame(tick); return;
         }
+        state.seq.countingIn = false; state.seq.armed = false; state.seq.recording = true; state.seq.playing = true;
+        state.seq.beatPosition = 0; state.seq.recordingStartCycle = 0; state.seq.takeCompletedCycle = -1;
+        state.seq.lastTickTime = now; state.seq.lastCycle = -1; state.seq.lastSeqBeat = -1; state.seq.lastProcessedBeat = -0.000001;
+        state.seq.triggeredInCycle.clear(); updateTransportUI(); setLcd(`REC... MAX ${LOOP_BAR_OPTIONS[state.seq.barsIdx]} BARS`);
       }
-
       const totalBars = LOOP_BAR_OPTIONS[state.seq.barsIdx];
       const maxBeats = totalBars * 4;
       if (!state.seq.lastTickTime) state.seq.lastTickTime = now;
-      const beatDelta = Math.max(0, (now - state.seq.lastTickTime) / 1000);
-      state.seq.beatPosition += beatDelta * state.bpm / 60;
+      state.seq.beatPosition += Math.max(0, (now - state.seq.lastTickTime) / 1000) * state.bpm / 60;
       state.seq.lastTickTime = now;
       const elapsedBeats = state.seq.beatPosition;
       const currentCycle = Math.floor(elapsedBeats / maxBeats);
       const posInLoop = elapsedBeats % maxBeats;
       const currentBeatInt = Math.floor(elapsedBeats);
-
       if (state.seq.recordingPending && currentCycle >= state.seq.recordingStartCycle) {
-        state.seq.recordingPending = false;
-        state.seq.recording = true;
-        state.seq.recordingStartCycle = currentCycle;
-        updateTransportUI();
+        state.seq.recordingPending = false; state.seq.recording = true; state.seq.recordingStartCycle = currentCycle; updateTransportUI();
       }
-
-      const barNumber = Math.floor(posInLoop / 4) + 1;
-      const beatNumber = Math.floor(posInLoop % 4) + 1;
       if (state.seq.lastDisplayBeat !== currentBeatInt) {
         state.seq.lastDisplayBeat = currentBeatInt;
         const mode = state.seq.recording ? 'REC' : (state.seq.recordingPending ? 'REC WAIT' : (state.seq.metronomeOnly ? 'MET' : 'PLAY'));
-        const positionLabel = `${mode} · SCN ${'ABCD'[state.activeScene]} · B${String(barNumber).padStart(2, '0')}/${totalBars} · ${beatNumber}/4`;
-        document.getElementById('sceneStatus').textContent = positionLabel;
-        if (performance.now() >= state.lcdLockUntil) {
-          document.getElementById('lcdMain').textContent = positionLabel;
-        }
+        const posLabel = `${mode} · SCN ${'ABCD'[state.activeScene]} · B${String(Math.floor(posInLoop / 4) + 1).padStart(2, '0')}/${totalBars} · ${Math.floor(posInLoop % 4) + 1}/4`;
+        document.getElementById('sceneStatus').textContent = posLabel;
+        if (performance.now() >= state.lcdLockUntil) document.getElementById('lcdMain').textContent = posLabel;
       }
-
       if (state.seq.recording && currentCycle > state.seq.recordingStartCycle) {
-        state.seq.recording = false;
-        state.seq.takeCompletedCycle = currentCycle;
-        applyQuantization(false);
-        saveActiveScene();
-        updateTransportUI();
+        state.seq.recording = false; state.seq.takeCompletedCycle = currentCycle;
+        applyQuantization(false); saveActiveScene(); updateTransportUI();
         document.getElementById('sceneStatus').textContent = `${'ABCD'[state.activeScene]} · ${state.seq.events.length} HITS`;
         setLcd(`TAKE SAVED · Q-ABLE CYCLE 1`);
       }
-
-      if (state.seq.metronome && currentBeatInt !== state.seq.lastSeqBeat) {
-        state.seq.lastSeqBeat = currentBeatInt;
-        playMetronomeClick((currentBeatInt % 4) === 0);
-      }
-
-      if (!state.seq.loop && !state.seq.recording && !state.seq.metronomeOnly && currentCycle >= 1) {
-        stopSequencer();
-        return;
-      }
-
-      if (currentCycle !== state.seq.lastCycle) {
-        state.seq.lastCycle = currentCycle;
-        state.seq.triggeredInCycle.clear();
-      }
-
+      if (state.seq.metronome && currentBeatInt !== state.seq.lastSeqBeat) { state.seq.lastSeqBeat = currentBeatInt; playMetronomeClick((currentBeatInt % 4) === 0); }
+      if (!state.seq.loop && !state.seq.recording && !state.seq.metronomeOnly && currentCycle >= 1) { stopSequencer(); return; }
+      if (currentCycle !== state.seq.lastCycle) { state.seq.lastCycle = currentCycle; state.seq.triggeredInCycle.clear(); }
       if (state.seq.playing) {
-        // Dispatch every event whose beat was crossed since the previous animation frame.
-        // Unlike a narrow positional window, this survives dropped/backgrounded frames.
-        const previousBeat = Number.isFinite(state.seq.lastProcessedBeat)
-          ? state.seq.lastProcessedBeat
-          : Math.max(-0.000001, elapsedBeats - 0.25);
-        const safePrevious = Math.min(previousBeat, elapsedBeats);
-        const firstCycle = Math.max(0, Math.floor(safePrevious / maxBeats));
+        const safePrevious = Math.min(Number.isFinite(state.seq.lastProcessedBeat) ? state.seq.lastProcessedBeat : Math.max(-0.000001, elapsedBeats - 0.25), elapsedBeats);
         const lastCycleToCheck = Math.floor(elapsedBeats / maxBeats);
-        // Avoid a burst of stale notes after a long tab suspension: resume at the current cycle.
-        const cycleStart = Math.max(firstCycle, lastCycleToCheck - 1);
-        for (let cycle = cycleStart; cycle <= lastCycleToCheck; cycle++) {
+        for (let cycle = Math.max(Math.max(0, Math.floor(safePrevious / maxBeats)), lastCycleToCheck - 1); cycle <= lastCycleToCheck; cycle++) {
           const cycleBase = cycle * maxBeats;
           state.seq.events.forEach((ev) => {
-            const beatInLoop = ((getSwungBeatOffset(ev.beatOffset, state.swing) % maxBeats) + maxBeats) % maxBeats;
-            const absoluteBeat = cycleBase + beatInLoop;
-            if (absoluteBeat > safePrevious && absoluteBeat <= elapsedBeats + 1e-7) {
-              triggerPad(ev.padIdx, true, ev.bankIdx ?? 0);
-            }
+            const absBeat = cycleBase + (((getSwungBeatOffset(ev.beatOffset, state.swing) % maxBeats) + maxBeats) % maxBeats);
+            if (absBeat > safePrevious && absBeat <= elapsedBeats + 1e-7) triggerPad(ev.padIdx, true, ev.bankIdx ?? 0);
           });
         }
         state.seq.lastProcessedBeat = elapsedBeats;
       }
-
       state.seq.rafId = requestAnimationFrame(tick);
     };
-
     state.seq.rafId = requestAnimationFrame(tick);
   }
 
   function startPlay() {
     if (!ensureAudio()) return;
-    if (state.seq.countingIn) {
-      setLcd('COUNT-IN IN PROGRESS');
-      return;
-    }
-    if (state.seq.playing) {
-      setLcd('SEQUENCER ALREADY PLAYING');
-      return;
-    }
-
+    if (state.seq.countingIn) { setLcd('COUNT-IN IN PROGRESS'); return; }
+    if (state.seq.playing) { setLcd('SEQUENCER ALREADY PLAYING'); return; }
     if (state.seq.armed) {
-      state.seq.countingIn = true;
-      state.seq.playing = false;
-      state.seq.recording = false;
-      state.seq.countInStartTime = performance.now();
-      state.seq.countInBeatPosition = 0;
-      state.seq.countInLastTickTime = state.seq.countInStartTime;
-      state.seq.lastCountBeat = -1;
-      updateTransportUI();
-      startSeqLoop();
-      return;
+      state.seq.countingIn = true; state.seq.playing = false; state.seq.recording = false;
+      state.seq.countInBeatPosition = 0; state.seq.countInLastTickTime = performance.now(); state.seq.lastCountBeat = -1;
+      updateTransportUI(); startSeqLoop(); return;
     }
-
     if (state.seq.events.length === 0 && !state.seq.recording) {
-      if (!state.seq.metronome) {
-        setLcd('EMPTY LOOP - PRESS REC');
-        return;
-      }
-      state.seq.metronomeOnly = true;
-      state.seq.playing = true;
-      state.seq.startTime = performance.now();
-      state.seq.beatPosition = 0;
-      state.seq.lastTickTime = state.seq.startTime;
-      updateTransportUI();
-      startSeqLoop();
-      setLcd(`METRONOME RUNNING · ${state.bpm} BPM`);
-      return;
+      if (!state.seq.metronome) { setLcd('EMPTY LOOP - PRESS REC'); return; }
+      state.seq.metronomeOnly = true; state.seq.playing = true; state.seq.beatPosition = 0; state.seq.lastTickTime = performance.now();
+      updateTransportUI(); startSeqLoop(); setLcd(`METRONOME RUNNING · ${state.bpm} BPM`); return;
     }
-    state.seq.metronomeOnly = false;
-    state.seq.playing = true;
-    state.seq.startTime = performance.now();
-    state.seq.beatPosition = 0;
-    state.seq.lastTickTime = state.seq.startTime;
-    state.seq.lastDisplayBeat = -1;
-    updateTransportUI();
-    startSeqLoop();
-    setLcd(`PLAYING ${LOOP_BAR_OPTIONS[state.seq.barsIdx]}B LOOP`);
+    state.seq.metronomeOnly = false; state.seq.playing = true; state.seq.beatPosition = 0;
+    state.seq.lastTickTime = performance.now(); state.seq.lastDisplayBeat = -1;
+    updateTransportUI(); startSeqLoop(); setLcd(`PLAYING ${LOOP_BAR_OPTIONS[state.seq.barsIdx]}B LOOP`);
   }
 
   function stopSequencer() {
-    state.seq.playing = false;
-    state.seq.metronomeOnly = false;
+    state.seq.playing = false; state.seq.metronomeOnly = false;
     if (state.seq.recording) { applyQuantization(false); saveActiveScene(); }
-    state.seq.recording = false;
-    state.seq.recordingPending = false;
-    state.seq.armed = false;
-    state.seq.countingIn = false;
+    state.seq.recording = false; state.seq.recordingPending = false; state.seq.armed = false; state.seq.countingIn = false;
     if (state.seq.rafId) cancelAnimationFrame(state.seq.rafId);
-    state.seq.rafId = null;
-    updateTransportUI();
-    setLcd('STOPPED');
+    state.seq.rafId = null; updateTransportUI(); setLcd('STOPPED');
   }
 
   function toggleRec() {
     ensureAudio();
-    if (state.seq.recordingPending) {
-      state.seq.recordingPending = false;
-      updateTransportUI();
-      setLcd('OVERDUB CANCELLED');
-      return;
-    }
+    if (state.seq.recordingPending) { state.seq.recordingPending = false; updateTransportUI(); setLcd('OVERDUB CANCELLED'); return; }
     if (state.seq.recording) {
-      state.seq.recording = false;
-      applyQuantization(false);
-      saveActiveScene();
-      updateTransportUI();
+      state.seq.recording = false; applyQuantization(false); saveActiveScene(); updateTransportUI();
       document.getElementById('sceneStatus').textContent = `${'ABCD'[state.activeScene]} · ${state.seq.events.length} HITS`;
-      setLcd(`REC SAVED (${state.seq.events.length} HITS)`);
-      return;
+      setLcd(`REC SAVED (${state.seq.events.length} HITS)`); return;
     }
-
     if (state.seq.playing) {
-      state.seq.recording = false;
-      state.seq.recordingPending = true;
+      state.seq.recording = false; state.seq.recordingPending = true;
       state.seq.recordingStartCycle = Math.floor(state.seq.beatPosition / (LOOP_BAR_OPTIONS[state.seq.barsIdx] * 4)) + 1;
-      state.seq.metronomeOnly = false;
-      updateTransportUI();
-      setLcd(`OVERDUB ARMED · NEXT LOOP`);
+      state.seq.metronomeOnly = false; updateTransportUI(); setLcd(`OVERDUB ARMED · NEXT LOOP`);
     } else {
-      state.seq.armed = !state.seq.armed;
-      state.seq.countingIn = false;
-      updateTransportUI();
+      state.seq.armed = !state.seq.armed; state.seq.countingIn = false; updateTransportUI();
       setLcd(state.seq.armed ? 'REC ARMED - PRESS PLAY' : 'REC DISARMED');
     }
   }
 
-  function toggleLoop() {
-    state.seq.loop = !state.seq.loop;
-    updateTransportUI();
-    setLcd(`LOOP MODE: ${state.seq.loop ? 'ON' : 'OFF'}`);
-  }
+  function toggleLoop() { state.seq.loop = !state.seq.loop; updateTransportUI(); setLcd(`LOOP MODE: ${state.seq.loop ? 'ON' : 'OFF'}`); }
 
   document.getElementById('trPlay').addEventListener('click', startPlay);
   document.getElementById('trStop').addEventListener('click', stopSequencer);
@@ -3271,82 +2943,47 @@ const SAMPLER_CONFIG = {
   document.getElementById('trLoop').addEventListener('click', toggleLoop);
 
   document.getElementById('btnMetro').addEventListener('click', (e) => {
-    e.stopPropagation();
-    ensureAudio();
+    e.stopPropagation(); ensureAudio();
     state.seq.metronome = !state.seq.metronome;
-    const btn = document.getElementById('btnMetro');
-    btn.classList.toggle('off', !state.seq.metronome);
-    if (!state.seq.metronome && state.seq.metronomeOnly) {
-      stopSequencer();
-      return;
-    }
+    document.getElementById('btnMetro').classList.toggle('off', !state.seq.metronome);
+    if (!state.seq.metronome && state.seq.metronomeOnly) { stopSequencer(); return; }
     setLcd(`METRONOME: ${state.seq.metronome ? 'ON' : 'OFF'}`);
   });
 
-  function syncQuantButton() {
-    const qVal = QUANT_OPTIONS[state.seq.quantIdx] ?? 0;
-    document.getElementById('btnQuant').textContent = qVal === 0 ? 'Q:OFF' : `Q:1/${qVal}`;
-  }
-
-  function syncChokeButton() {
-    const group = state.pads[state.selectedPad].chokeGroup || 0;
-    document.getElementById('btnChoke').textContent = group === 0 ? 'CHOKE OFF' : `CHOKE ${group}`;
-  }
+  function syncQuantButton() { const qVal = QUANT_OPTIONS[state.seq.quantIdx] ?? 0; document.getElementById('btnQuant').textContent = qVal === 0 ? 'Q:OFF' : `Q:1/${qVal}`; }
+  function syncChokeButton() { const group = state.pads[state.selectedPad].chokeGroup || 0; document.getElementById('btnChoke').textContent = group === 0 ? 'CHOKE OFF' : `CHOKE ${group}`; }
 
   document.getElementById('btnQuant').addEventListener('click', (e) => {
     e.stopPropagation();
-    const hasNewTakeEvents = state.seq.rawEvents.some(ev => ev.newTake);
-    const canQuantizeFullTake = state.seq.takeCompletedCycle < 0 || !hasNewTakeEvents;
-
+    const canQuantizeFullTake = state.seq.takeCompletedCycle < 0 || !state.seq.rawEvents.some(ev => ev.newTake);
     state.seq.quantIdx = (state.seq.quantIdx + 1) % QUANT_OPTIONS.length;
     const qVal = QUANT_OPTIONS[state.seq.quantIdx];
-    syncQuantButton();
-
-    if (canQuantizeFullTake) {
-      applyQuantization(false);
-    } else {
-      applyQuantization(true);
-    }
-
-    saveActiveScene();
+    syncQuantButton(); applyQuantization(!canQuantizeFullTake); saveActiveScene();
     setLcd(qVal === 0 ? `SCENE ${'ABCD'[state.activeScene]} · QUANTIZE OFF` : `SCENE ${'ABCD'[state.activeScene]} · Q:1/${qVal}`);
   });
 
   document.getElementById('btnErase').addEventListener('click', (e) => {
     e.stopPropagation();
-    state.seq.rawEvents = [];
-    state.seq.events = [];
-    state.seq.recording = false;
-    state.seq.recordingPending = false;
-    state.seq.armed = false;
-    state.seq.countingIn = false;
-    state.seq.takeCompletedCycle = -1;
-    saveActiveScene();
-    updateTransportUI();
+    state.seq.rawEvents = []; state.seq.events = []; state.seq.recording = false; state.seq.recordingPending = false;
+    state.seq.armed = false; state.seq.countingIn = false; state.seq.takeCompletedCycle = -1;
+    saveActiveScene(); updateTransportUI();
     document.getElementById('sceneStatus').textContent = `${'ABCD'[state.activeScene]} · EMPTY`;
     setLcd(`ERASED · SCENE ${'ABCD'[state.activeScene]}`);
   });
 
   document.getElementById('btnChoke').addEventListener('click', (e) => {
     e.stopPropagation();
-    const pad = state.pads[state.selectedPad];
-    pad.chokeGroup = ((pad.chokeGroup || 0) + 1) % 6;
-    syncChokeButton();
+    const pad = state.pads[state.selectedPad]; pad.chokeGroup = ((pad.chokeGroup || 0) + 1) % 6; syncChokeButton();
     setLcd(pad.chokeGroup === 0 ? `B${state.activeBank + 1} P${state.selectedPad + 1} · CHOKE OFF` : `B${state.activeBank + 1} P${state.selectedPad + 1} · CHOKE ${pad.chokeGroup}`);
   });
 
   document.getElementById('btnLoopLen').addEventListener('click', (e) => {
     e.stopPropagation();
-    if (state.seq.playing || state.seq.recording || state.seq.recordingPending || state.seq.countingIn) {
-      setLcd('STOP SEQUENCER BEFORE LOOP CHANGE');
-      return;
-    }
+    if (state.seq.playing || state.seq.recording || state.seq.recordingPending || state.seq.countingIn) { setLcd('STOP SEQUENCER BEFORE LOOP CHANGE'); return; }
     state.seq.barsIdx = (state.seq.barsIdx + 1) % LOOP_BAR_OPTIONS.length;
     const bars = LOOP_BAR_OPTIONS[state.seq.barsIdx];
     document.getElementById('btnLoopLen').textContent = `${bars}B`;
-    applyQuantization(false);
-    saveActiveScene();
-    setLcd(`LOOP LENGTH: ${bars} BARS`);
+    applyQuantization(false); saveActiveScene(); setLcd(`LOOP LENGTH: ${bars} BARS`);
   });
 
   function setLcd(mainText, padIdx = state.selectedPad, bankIdx = state.activeBank) {
@@ -3361,1230 +2998,359 @@ const SAMPLER_CONFIG = {
   function getActiveEffectTarget() {
     if (!state.mixerOpen || !state.mixerEditTarget) return null;
     if (state.mixerEditTarget.scope === 'group') {
-      const gIdx = state.mixerEditTarget.groupIdx;
-      const gfx = state.groupsFx[gIdx];
-      if (!gfx) return null;
-      return { scope: 'group', groupIdx: gIdx, item: gfx, type: state.mixerEditTarget.type, label: `GRP ${gIdx + 1}` };
+      const gIdx = state.mixerEditTarget.groupIdx; const gfx = state.groupsFx[gIdx];
+      return gfx ? { scope: 'group', groupIdx: gIdx, item: gfx, type: state.mixerEditTarget.type, label: `GRP ${gIdx + 1}` } : null;
     }
-    const bank = state.banks[state.mixerEditTarget.bankIdx];
-    const pad = bank && bank[state.mixerEditTarget.padIdx];
-    if (!pad) return null;
-    return {
-      scope: 'pad',
-      bankIdx: state.mixerEditTarget.bankIdx,
-      padIdx: state.mixerEditTarget.padIdx,
-      item: pad,
-      type: state.mixerEditTarget.type,
-      label: `B${state.mixerEditTarget.bankIdx + 1} P${state.mixerEditTarget.padIdx + 1}`
-    };
+    const pad = (state.banks[state.mixerEditTarget.bankIdx] || [])[state.mixerEditTarget.padIdx];
+    return pad ? { scope: 'pad', bankIdx: state.mixerEditTarget.bankIdx, padIdx: state.mixerEditTarget.padIdx, item: pad, type: state.mixerEditTarget.type, label: `B${state.mixerEditTarget.bankIdx + 1} P${state.mixerEditTarget.padIdx + 1}` } : null;
   }
 
   function syncPadKnobsRow() {
-    const lbl1 = document.getElementById('lbl-pk1');
-    const lbl2 = document.getElementById('lbl-pk2');
-    const lbl3 = document.getElementById('lbl-pk3');
-    const lbl4 = document.getElementById('lbl-pk4');
-    const lbl5 = document.getElementById('lbl-pk5');
-
+    const lbl1 = document.getElementById('lbl-pk1'), lbl2 = document.getElementById('lbl-pk2'), lbl3 = document.getElementById('lbl-pk3'), lbl4 = document.getElementById('lbl-pk4'), lbl5 = document.getElementById('lbl-pk5');
     const target = getActiveEffectTarget();
     if (target && target.type === 'clip') {
       const cp = target.item.clipParams;
-      lbl1.textContent = 'CEIL';
-      lbl2.textContent = 'DRIVE';
-      lbl3.textContent = 'SOFT';
-      lbl4.textContent = 'MIX';
-      lbl5.textContent = 'OUT';
-      setKnobVisual('pitch', cp.ceiling);
-      setKnobVisual('filter', cp.drive);
-      setKnobVisual('decay', cp.soft);
-      setKnobVisual('sustain', cp.mix);
-      setKnobVisual('delay', cp.out);
-      return;
+      lbl1.textContent = 'CEIL'; lbl2.textContent = 'DRIVE'; lbl3.textContent = 'SOFT'; lbl4.textContent = 'MIX'; lbl5.textContent = 'OUT';
+      setKnobVisual('pitch', cp.ceiling); setKnobVisual('filter', cp.drive); setKnobVisual('decay', cp.soft); setKnobVisual('sustain', cp.mix); setKnobVisual('delay', cp.out); return;
     }
-
     if (target && target.type === 'comp') {
       const cmp = target.item.compParams;
-      lbl1.textContent = 'THRES';
-      lbl2.textContent = 'RATIO';
-      lbl3.textContent = 'ATK';
-      lbl4.textContent = 'REL';
-      lbl5.textContent = 'MAKEUP';
-      setKnobVisual('pitch', cmp.thresh);
-      setKnobVisual('filter', cmp.ratio);
-      setKnobVisual('decay', cmp.attack);
-      setKnobVisual('sustain', cmp.release);
-      setKnobVisual('delay', cmp.makeup);
-      return;
+      lbl1.textContent = 'THRES'; lbl2.textContent = 'RATIO'; lbl3.textContent = 'ATK'; lbl4.textContent = 'REL'; lbl5.textContent = 'MAKEUP';
+      setKnobVisual('pitch', cmp.thresh); setKnobVisual('filter', cmp.ratio); setKnobVisual('decay', cmp.attack); setKnobVisual('sustain', cmp.release); setKnobVisual('delay', cmp.makeup); return;
     }
-
-    lbl1.textContent = 'PITCH';
-    lbl2.textContent = 'FILTER';
-    lbl3.textContent = 'DECAY';
-    lbl4.textContent = 'SUSTAIN';
-    lbl5.textContent = 'DELAY';
+    lbl1.textContent = 'PITCH'; lbl2.textContent = 'FILTER'; lbl3.textContent = 'DECAY'; lbl4.textContent = 'SUSTAIN'; lbl5.textContent = 'DELAY';
     const p = state.pads[state.selectedPad];
-    setKnobVisual('pitch', p.pitch);
-    setKnobVisual('filter', p.filter);
-    setKnobVisual('decay', p.decay);
-    setKnobVisual('sustain', p.sustain);
-    setKnobVisual('delay', p.delay);
+    setKnobVisual('pitch', p.pitch); setKnobVisual('filter', p.filter); setKnobVisual('decay', p.decay); setKnobVisual('sustain', p.sustain); setKnobVisual('delay', p.delay);
   }
 
   function syncPadControls(idx) {
     const p = state.pads[idx];
-    setKnobVisual('start', p.start);
-    setKnobVisual('end', p.end);
-    updateFaderVisual('vol', p.vol);
-    document.getElementById('volVal').textContent = `${Math.round(p.vol * 100)}%`;
+    setKnobVisual('start', p.start); setKnobVisual('end', p.end);
+    updateFaderVisual('vol', p.vol); document.getElementById('volVal').textContent = `${Math.round(p.vol * 100)}%`;
     syncPadKnobsRow();
   }
 
   function syncFxKnobs(fxKey) {
     if (!state.fx[fxKey]) return;
-    state.activeFxFocus = fxKey;
-    const fx = state.fx[fxKey];
+    state.activeFxFocus = fxKey; const fx = state.fx[fxKey];
     document.getElementById('lbl-fx1').textContent = fx.labels[0];
     document.getElementById('lbl-fx2').textContent = fx.labels[1];
     document.getElementById('lbl-fx3').textContent = fx.labels[2];
-    setKnobVisual('fx1', fx.p1);
-    setKnobVisual('fx2', fx.p2);
-    setKnobVisual('fx3', fx.p3);
+    setKnobVisual('fx1', fx.p1); setKnobVisual('fx2', fx.p2); setKnobVisual('fx3', fx.p3);
   }
 
   function updateSidechainVisibility() {
-    const scWrap = document.getElementById('mixerScWrap');
     const target = getActiveEffectTarget();
-    const showSc = Boolean(state.mixerOpen && target && target.type === 'comp');
-    scWrap.classList.toggle('visible', showSc);
+    document.getElementById('mixerScWrap').classList.toggle('visible', Boolean(state.mixerOpen && target && target.type === 'comp'));
   }
 
   function populateSidechainSelect() {
-    const sel = document.getElementById('mixerSidechainSelect');
-    if (!sel) return;
+    const sel = document.getElementById('mixerSidechainSelect'); if (!sel) return;
     const currentVal = state.sidechainSource ? `${state.sidechainSource.bankIdx}:${state.sidechainSource.padIdx}` : '';
     sel.innerHTML = '<option value="">SC: OFF</option>';
-    state.banks.forEach((bank, bIdx) => {
-      bank.forEach((pad, pIdx) => {
-        const opt = document.createElement('option');
-        opt.value = `${bIdx}:${pIdx}`;
-        opt.textContent = `B${bIdx + 1} P${String(pIdx + 1).padStart(2, '0')} (${pad.name})`;
-        sel.appendChild(opt);
-      });
-    });
+    state.banks.forEach((bank, bIdx) => bank.forEach((pad, pIdx) => {
+      const opt = document.createElement('option');
+      opt.value = `${bIdx}:${pIdx}`; opt.textContent = `B${bIdx + 1} P${String(pIdx + 1).padStart(2, '0')} (${pad.name})`;
+      sel.appendChild(opt);
+    }));
     sel.value = currentVal;
   }
 
   document.getElementById('mixerSidechainSelect').addEventListener('change', (e) => {
     const val = e.target.value;
-    if (!val) {
-      state.sidechainSource = null;
-      setLcd('SIDECHAIN: OFF');
-    } else {
-      const [bStr, pStr] = val.split(':');
-      state.sidechainSource = { bankIdx: Number(bStr), padIdx: Number(pStr) };
-      setLcd(`SC SRC: B${Number(bStr) + 1} P${Number(pStr) + 1}`);
-    }
+    if (!val) { state.sidechainSource = null; setLcd('SIDECHAIN: OFF'); }
+    else { const [b, p] = val.split(':'); state.sidechainSource = { bankIdx: Number(b), padIdx: Number(p) }; setLcd(`SC SRC: B${Number(b)+1} P${Number(p)+1}`); }
   });
 
   function renderMixerStrips() {
-    const container = document.getElementById('mixerStrips');
-    if (!container) return;
+    const container = document.getElementById('mixerStrips'); if (!container) return;
     container.innerHTML = '';
-
     state.pads.forEach((pad, idx) => {
-      const strip = document.createElement('div');
-      strip.className = 'mx-strip';
-
-      const chLbl = document.createElement('span');
-      chLbl.className = 'mx-ch-lbl';
-      chLbl.textContent = `${idx + 1}`;
-
-      const track = document.createElement('div');
-      track.className = 'fader-track';
-      const thumb = document.createElement('div');
-      thumb.className = 'fader-thumb';
-      thumb.style.bottom = `${Math.max(8, Math.min(92, pad.vol * 100))}%`;
+      const strip = document.createElement('div'); strip.className = 'mx-strip';
+      const chLbl = document.createElement('span'); chLbl.className = 'mx-ch-lbl'; chLbl.textContent = `${idx + 1}`;
+      const track = document.createElement('div'); track.className = 'fader-track';
+      const thumb = document.createElement('div'); thumb.className = 'fader-thumb'; thumb.style.bottom = `${Math.max(8, Math.min(92, pad.vol * 100))}%`;
       track.appendChild(thumb);
-
       const setGainNorm = (norm) => {
-        pad.vol = Math.max(0, Math.min(1, norm));
-        thumb.style.bottom = `${Math.max(8, Math.min(92, pad.vol * 100))}%`;
-        if (pad.activeVoice && ctx) {
-          pad.activeVoice.vca.gain.setTargetAtTime(getPadEffectiveGain(pad, state.activeBank, idx), ctx.currentTime, 0.01);
-        }
-        if (state.selectedPad === idx) {
-          updateFaderVisual('vol', pad.vol);
-          document.getElementById('volVal').textContent = `${Math.round(pad.vol * 100)}%`;
-        }
+        pad.vol = Math.max(0, Math.min(1, norm)); thumb.style.bottom = `${Math.max(8, Math.min(92, pad.vol * 100))}%`;
+        if (pad.activeVoice && ctx) pad.activeVoice.vca.gain.setTargetAtTime(getPadEffectiveGain(pad, state.activeBank, idx), ctx.currentTime, 0.01);
+        if (state.selectedPad === idx) { updateFaderVisual('vol', pad.vol); document.getElementById('volVal').textContent = `${Math.round(pad.vol * 100)}%`; }
         setLcd(`B${state.activeBank + 1} CH${idx + 1} VOL: ${Math.round(pad.vol * 100)}%`, idx);
       };
-
-      track.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        track.setPointerCapture(e.pointerId);
-        const rect = track.getBoundingClientRect();
-        setGainNorm(1 - (e.clientY - rect.top) / rect.height);
-      });
-      track.addEventListener('pointermove', (e) => {
-        if (!track.hasPointerCapture(e.pointerId)) return;
-        const rect = track.getBoundingClientRect();
-        setGainNorm(1 - (e.clientY - rect.top) / rect.height);
-      });
-
-      const panKnob = document.createElement('div');
-      panKnob.className = 'mx-pan-knob';
-      panKnob.title = `PAN CH ${idx + 1}`;
-      const applyPanVisual = () => {
-        panKnob.style.transform = `rotate(${-135 + pad.pan * 270}deg)`;
-      };
-      applyPanVisual();
-
-      let panStartY = 0;
-      let panStartVal = 0.5;
-      panKnob.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        panKnob.setPointerCapture(e.pointerId);
-        panStartY = e.clientY;
-        panStartVal = pad.pan;
-      });
+      track.addEventListener('pointerdown', (e) => { e.preventDefault(); track.setPointerCapture(e.pointerId); const r = track.getBoundingClientRect(); setGainNorm(1 - (e.clientY - r.top) / r.height); });
+      track.addEventListener('pointermove', (e) => { if (!track.hasPointerCapture(e.pointerId)) return; const r = track.getBoundingClientRect(); setGainNorm(1 - (e.clientY - r.top) / r.height); });
+      const panKnob = document.createElement('div'); panKnob.className = 'mx-pan-knob';
+      const applyPan = () => panKnob.style.transform = `rotate(${-135 + pad.pan * 270}deg)`; applyPan();
+      let psy = 0, psv = 0.5;
+      panKnob.addEventListener('pointerdown', (e) => { e.preventDefault(); panKnob.setPointerCapture(e.pointerId); psy = e.clientY; psv = pad.pan; });
       panKnob.addEventListener('pointermove', (e) => {
         if (!panKnob.hasPointerCapture(e.pointerId)) return;
-        const val = Math.max(0, Math.min(1, panStartVal + (panStartY - e.clientY) / 90));
-        pad.pan = val;
-        applyPanVisual();
-        if (pad.activeVoice && pad.activeVoice.panNode && ctx) {
-          pad.activeVoice.panNode.pan.setTargetAtTime((pad.pan - 0.5) * 2, ctx.currentTime, 0.01);
-        }
-        const panPct = Math.round((pad.pan - 0.5) * 200);
-        const panStr = panPct === 0 ? 'C' : (panPct < 0 ? `L${Math.abs(panPct)}` : `R${panPct}`);
-        setLcd(`B${state.activeBank + 1} CH${idx + 1} PAN: ${panStr}`, idx);
+        pad.pan = Math.max(0, Math.min(1, psv + (psy - e.clientY) / 90)); applyPan();
+        if (pad.activeVoice && pad.activeVoice.panNode && ctx) pad.activeVoice.panNode.pan.setTargetAtTime((pad.pan - 0.5) * 2, ctx.currentTime, 0.01);
       });
-
-      const miniStack = document.createElement('div');
-      miniStack.className = 'mx-mini-stack';
-
-      const isSelectedClip = state.mixerEditTarget && state.mixerEditTarget.scope === 'pad' && state.mixerEditTarget.bankIdx === state.activeBank && state.mixerEditTarget.padIdx === idx && state.mixerEditTarget.type === 'clip';
-      const clipBtn = document.createElement('button');
-      clipBtn.type = 'button';
-      clipBtn.className = 'mx-mini-btn';
-      clipBtn.textContent = 'CLP';
-      clipBtn.title = `Clipper CH ${idx + 1}`;
-      if (pad.clipOn) clipBtn.classList.add('on');
-      if (isSelectedClip) clipBtn.classList.add('selected');
-      clipBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        ensureAudio();
-        state.mixerEditTarget = { scope: 'pad', type: 'clip', bankIdx: state.activeBank, padIdx: idx };
-        pad.clipOn = !pad.clipOn;
-        updateSidechainVisibility();
-        renderMixerStrips();
-        syncPadKnobsRow();
-        setLcd(`B${state.activeBank + 1} P${idx + 1} CLP ${pad.clipOn ? 'ON' : 'OFF'}`, idx);
+      const miniStack = document.createElement('div'); miniStack.className = 'mx-mini-stack';
+      ['clip','comp'].forEach(type => {
+        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'mx-mini-btn';
+        btn.textContent = type === 'clip' ? 'CLP' : 'CMP';
+        const isOn = type === 'clip' ? pad.clipOn : pad.compOn;
+        const isSel = state.mixerEditTarget && state.mixerEditTarget.scope === 'pad' && state.mixerEditTarget.bankIdx === state.activeBank && state.mixerEditTarget.padIdx === idx && state.mixerEditTarget.type === type;
+        if (isOn) btn.classList.add('on'); if (isSel) btn.classList.add('selected');
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation(); ensureAudio();
+          state.mixerEditTarget = { scope: 'pad', type, bankIdx: state.activeBank, padIdx: idx };
+          if (type === 'clip') pad.clipOn = !pad.clipOn; else pad.compOn = !pad.compOn;
+          updateSidechainVisibility(); renderMixerStrips(); syncPadKnobsRow();
+        });
+        miniStack.appendChild(btn);
       });
-
-      const isSelectedComp = state.mixerEditTarget && state.mixerEditTarget.scope === 'pad' && state.mixerEditTarget.bankIdx === state.activeBank && state.mixerEditTarget.padIdx === idx && state.mixerEditTarget.type === 'comp';
-      const compBtn = document.createElement('button');
-      compBtn.type = 'button';
-      compBtn.className = 'mx-mini-btn';
-      compBtn.textContent = 'CMP';
-      compBtn.title = `Compressor CH ${idx + 1}`;
-      if (pad.compOn) compBtn.classList.add('on');
-      if (isSelectedComp) compBtn.classList.add('selected');
-      compBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        ensureAudio();
-        state.mixerEditTarget = { scope: 'pad', type: 'comp', bankIdx: state.activeBank, padIdx: idx };
-        pad.compOn = !pad.compOn;
-        updateSidechainVisibility();
-        renderMixerStrips();
-        syncPadKnobsRow();
-        setLcd(`B${state.activeBank + 1} P${idx + 1} CMP ${pad.compOn ? 'ON' : 'OFF'}`, idx);
-      });
-
-      miniStack.appendChild(clipBtn);
-      miniStack.appendChild(compBtn);
-
-      strip.appendChild(chLbl);
-      strip.appendChild(track);
-      strip.appendChild(panKnob);
-      strip.appendChild(miniStack);
-      container.appendChild(strip);
+      strip.append(chLbl, track, panKnob, miniStack); container.appendChild(strip);
     });
   }
 
   function renderMixerMasterPanel() {
-    const panel = document.getElementById('mixerMasterPanel');
-    if (!panel) return;
+    const panel = document.getElementById('mixerMasterPanel'); if (!panel) return;
     panel.innerHTML = '';
-
-    const scopeBox = document.createElement('div');
-    scopeBox.className = 'mixer-lcd-scope';
-    scopeBox.innerHTML = `
-      <div class="mixer-scope-header">
-        <span>MASTER SPECTRUM / IMAGER</span>
-        <span>STEREO 2D</span>
-      </div>
-      <canvas class="mixer-scope-canvas" id="masterScopeCanvas"></canvas>
-      <div class="mixer-scope-footer">
-        <span>30Hz</span>
-        <span>200Hz</span>
-        <span>1kHz</span>
-        <span>5kHz</span>
-        <span>L/R PHASE</span>
-      </div>
-    `;
-    const visualBand = document.createElement('div');
-    visualBand.className = 'master-visual-band';
-    visualBand.appendChild(scopeBox);
+    const visualBand = document.createElement('div'); visualBand.className = 'master-visual-band';
+    visualBand.innerHTML = `<div class="mixer-lcd-scope"><div class="mixer-scope-header"><span>MASTER SPECTRUM / IMAGER</span><span>STEREO 2D</span></div><canvas class="mixer-scope-canvas" id="masterScopeCanvas"></canvas><div class="mixer-scope-footer"><span>30Hz</span><span>200Hz</span><span>1kHz</span><span>5kHz</span><span>L/R PHASE</span></div></div>`;
     panel.appendChild(visualBand);
 
-    const fadersBand = document.createElement('div');
-    fadersBand.className = 'master-faders-band';
-
-    const grpBox = document.createElement('div');
-    grpBox.className = 'master-group-faders';
-
-    ['G1', 'G2', 'G3', 'G4'].forEach((lbl, gIdx) => {
-      const strip = document.createElement('div');
-      strip.className = 'm-fader-strip';
-      const l = document.createElement('span');
-      l.className = 'm-fader-lbl';
-      l.textContent = lbl;
-
-      const track = document.createElement('div');
-      track.className = 'fader-track';
-      const thumb = document.createElement('div');
-      thumb.className = 'fader-thumb';
-      thumb.style.bottom = `${Math.max(8, Math.min(92, state.masterGroupVols[gIdx] * 100))}%`;
+    const fadersBand = document.createElement('div'); fadersBand.className = 'master-faders-band';
+    const grpBox = document.createElement('div'); grpBox.className = 'master-group-faders';
+    ['G1','G2','G3','G4'].forEach((lbl, gIdx) => {
+      const strip = document.createElement('div'); strip.className = 'm-fader-strip';
+      const l = document.createElement('span'); l.className = 'm-fader-lbl'; l.textContent = lbl;
+      const track = document.createElement('div'); track.className = 'fader-track';
+      const thumb = document.createElement('div'); thumb.className = 'fader-thumb'; thumb.style.bottom = `${Math.max(8, Math.min(92, state.masterGroupVols[gIdx] * 100))}%`;
       track.appendChild(thumb);
-
-      const setGrp = (norm) => {
-        const v = Math.max(0, Math.min(1, norm));
-        state.masterGroupVols[gIdx] = v;
-        thumb.style.bottom = `${Math.max(8, Math.min(92, v * 100))}%`;
-        refreshActiveVoicesGain();
-        setLcd(`MASTER ${lbl}: ${Math.round(v * 100)}%`);
-      };
-
-      track.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        track.setPointerCapture(e.pointerId);
-        const r = track.getBoundingClientRect();
-        setGrp(1 - (e.clientY - r.top) / r.height);
-      });
-      track.addEventListener('pointermove', (e) => {
-        if (!track.hasPointerCapture(e.pointerId)) return;
-        const r = track.getBoundingClientRect();
-        setGrp(1 - (e.clientY - r.top) / r.height);
-      });
-
+      const setGrp = (norm) => { state.masterGroupVols[gIdx] = Math.max(0, Math.min(1, norm)); thumb.style.bottom = `${Math.max(8, Math.min(92, state.masterGroupVols[gIdx] * 100))}%`; refreshActiveVoicesGain(); setLcd(`MASTER ${lbl}: ${Math.round(state.masterGroupVols[gIdx] * 100)}%`); };
+      track.addEventListener('pointerdown', (e) => { e.preventDefault(); track.setPointerCapture(e.pointerId); const r = track.getBoundingClientRect(); setGrp(1 - (e.clientY - r.top) / r.height); });
+      track.addEventListener('pointermove', (e) => { if (!track.hasPointerCapture(e.pointerId)) return; const r = track.getBoundingClientRect(); setGrp(1 - (e.clientY - r.top) / r.height); });
       const gfx = state.groupsFx[gIdx];
-      const btnsRow = document.createElement('div');
-      btnsRow.className = 'grp-fx-btns';
-
-      const isGrpClipSel = state.mixerEditTarget && state.mixerEditTarget.scope === 'group' && state.mixerEditTarget.groupIdx === gIdx && state.mixerEditTarget.type === 'clip';
-      const clpBtn = document.createElement('button');
-      clpBtn.type = 'button';
-      clpBtn.className = 'mx-mini-btn';
-      clpBtn.textContent = 'CLP';
-      clpBtn.title = `Clipper Gruppo ${gIdx + 1}`;
-      if (gfx.clipOn) clpBtn.classList.add('on');
-      if (isGrpClipSel) clpBtn.classList.add('selected');
-      clpBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        ensureAudio();
-        state.mixerEditTarget = { scope: 'group', type: 'clip', groupIdx: gIdx };
-        gfx.clipOn = !gfx.clipOn;
-        updateMasterDsp();
-        updateSidechainVisibility();
-        renderMixerMasterPanel();
-        syncPadKnobsRow();
-        setLcd(`GRP ${gIdx + 1} CLP ${gfx.clipOn ? 'ON' : 'OFF'}`);
+      const btnsRow = document.createElement('div'); btnsRow.className = 'grp-fx-btns';
+      ['clip','comp'].forEach(type => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'mx-mini-btn'; b.textContent = type === 'clip' ? 'CLP' : 'CMP';
+        if (type === 'clip' ? gfx.clipOn : gfx.compOn) b.classList.add('on');
+        if (state.mixerEditTarget && state.mixerEditTarget.scope === 'group' && state.mixerEditTarget.groupIdx === gIdx && state.mixerEditTarget.type === type) b.classList.add('selected');
+        b.addEventListener('click', (e) => { e.stopPropagation(); ensureAudio(); state.mixerEditTarget = { scope: 'group', type, groupIdx: gIdx }; if (type === 'clip') gfx.clipOn = !gfx.clipOn; else gfx.compOn = !gfx.compOn; updateMasterDsp(); updateSidechainVisibility(); renderMixerMasterPanel(); syncPadKnobsRow(); });
+        btnsRow.appendChild(b);
       });
-
-      const isGrpCompSel = state.mixerEditTarget && state.mixerEditTarget.scope === 'group' && state.mixerEditTarget.groupIdx === gIdx && state.mixerEditTarget.type === 'comp';
-      const cmpBtn = document.createElement('button');
-      cmpBtn.type = 'button';
-      cmpBtn.className = 'mx-mini-btn';
-      cmpBtn.textContent = 'CMP';
-      cmpBtn.title = `Compressor Gruppo ${gIdx + 1}`;
-      if (gfx.compOn) cmpBtn.classList.add('on');
-      if (isGrpCompSel) cmpBtn.classList.add('selected');
-      cmpBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        ensureAudio();
-        state.mixerEditTarget = { scope: 'group', type: 'comp', groupIdx: gIdx };
-        gfx.compOn = !gfx.compOn;
-        updateMasterDsp();
-        updateSidechainVisibility();
-        renderMixerMasterPanel();
-        syncPadKnobsRow();
-        setLcd(`GRP ${gIdx + 1} CMP ${gfx.compOn ? 'ON' : 'OFF'}`);
-      });
-
-      btnsRow.appendChild(clpBtn);
-      btnsRow.appendChild(cmpBtn);
-
-      strip.appendChild(l);
-      strip.appendChild(track);
-      strip.appendChild(btnsRow);
-      grpBox.appendChild(strip);
+      strip.append(l, track, btnsRow); grpBox.appendChild(strip);
     });
 
-    const lrBox = document.createElement('div');
-    lrBox.className = 'master-lr-faders';
-
-    ['L', 'R'].forEach((lbl, lrIdx) => {
-      const strip = document.createElement('div');
-      strip.className = 'm-fader-strip lr';
-      const l = document.createElement('span');
-      l.className = 'm-fader-lbl';
-      l.textContent = lbl;
-
-      const track = document.createElement('div');
-      track.className = 'fader-track';
-      const thumb = document.createElement('div');
-      thumb.className = 'fader-thumb';
-      thumb.style.bottom = `${Math.max(8, Math.min(92, state.masterLRVols[lrIdx] * 100))}%`;
+    const lrBox = document.createElement('div'); lrBox.className = 'master-lr-faders';
+    ['L','R'].forEach((lbl, lrIdx) => {
+      const strip = document.createElement('div'); strip.className = 'm-fader-strip lr';
+      const l = document.createElement('span'); l.className = 'm-fader-lbl'; l.textContent = lbl;
+      const track = document.createElement('div'); track.className = 'fader-track';
+      const thumb = document.createElement('div'); thumb.className = 'fader-thumb'; thumb.style.bottom = `${Math.max(8, Math.min(92, state.masterLRVols[lrIdx] * 100))}%`;
       track.appendChild(thumb);
-
-      const setLR = (norm) => {
-        const v = Math.max(0, Math.min(1, norm));
-        state.masterLRVols[lrIdx] = v;
-        thumb.style.bottom = `${Math.max(8, Math.min(92, v * 100))}%`;
-        refreshActiveVoicesGain();
-        setLcd(`MASTER ${lbl}: ${Math.round(v * 100)}%`);
-      };
-
-      track.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        track.setPointerCapture(e.pointerId);
-        const r = track.getBoundingClientRect();
-        setLR(1 - (e.clientY - r.top) / r.height);
-      });
-      track.addEventListener('pointermove', (e) => {
-        if (!track.hasPointerCapture(e.pointerId)) return;
-        const r = track.getBoundingClientRect();
-        setLR(1 - (e.clientY - r.top) / r.height);
-      });
-
-      strip.appendChild(l);
-      strip.appendChild(track);
-      lrBox.appendChild(strip);
+      const setLR = (norm) => { state.masterLRVols[lrIdx] = Math.max(0, Math.min(1, norm)); thumb.style.bottom = `${Math.max(8, Math.min(92, state.masterLRVols[lrIdx] * 100))}%`; refreshActiveVoicesGain(); setLcd(`MASTER ${lbl}: ${Math.round(state.masterLRVols[lrIdx] * 100)}%`); };
+      track.addEventListener('pointerdown', (e) => { e.preventDefault(); track.setPointerCapture(e.pointerId); const r = track.getBoundingClientRect(); setLR(1 - (e.clientY - r.top) / r.height); });
+      track.addEventListener('pointermove', (e) => { if (!track.hasPointerCapture(e.pointerId)) return; const r = track.getBoundingClientRect(); setLR(1 - (e.clientY - r.top) / r.height); });
+      strip.append(l, track); lrBox.appendChild(strip);
     });
+    fadersBand.append(grpBox, lrBox); panel.appendChild(fadersBand);
 
-    fadersBand.appendChild(grpBox);
-    fadersBand.appendChild(lrBox);
-    panel.appendChild(fadersBand);
-
-    // Rack 3 moduli Master: ciascuno ha pulsante ON/OFF + MIX + 4 parametri
-    const rackBox = document.createElement('div');
-    rackBox.className = 'master-rack';
-
-    const rowsSpec = [
+    const rackBox = document.createElement('div'); rackBox.className = 'master-rack';
+    [
       { key: 'eq4', tag: 'EQ-4B', arrayKey: 'bands', labels: ['MIX', '60HZ', '280HZ', '1K8', '8KHZ'] },
       { key: 'comp4', tag: 'M-COMP', arrayKey: 'params', labels: ['MIX', 'THR', 'RAT', 'ATK', 'REL'] },
       { key: 'lim4', tag: 'LIMIT', arrayKey: 'params', labels: ['MIX', 'CEIL', 'GAIN', 'REL', 'SHAPE'] }
-    ];
-
-    rowsSpec.forEach((rowInfo) => {
+    ].forEach((rowInfo) => {
       const fxObj = state.masterFx[rowInfo.key];
-      const unit = document.createElement('div');
-      unit.className = `rack-unit${fxObj.on ? '' : ' bypassed'}`;
-
-      const earL = document.createElement('div');
-      earL.className = 'rack-ear';
-      earL.innerHTML = '<span class="rack-screw"></span><span class="rack-screw"></span>';
-      unit.appendChild(earL);
-
-      const ctrlHead = document.createElement('div');
-      ctrlHead.className = 'rack-ctrl-head';
-
-      const tagEl = document.createElement('span');
-      tagEl.className = 'rack-title';
-      tagEl.textContent = rowInfo.tag;
-
-      const pwrBtn = document.createElement('button');
-      pwrBtn.type = 'button';
-      pwrBtn.className = `rack-pwr-btn${fxObj.on ? ' on' : ''}`;
-      pwrBtn.textContent = fxObj.on ? 'ON' : 'OFF';
-      pwrBtn.title = `Accendi/Spegni ${rowInfo.tag}`;
-      pwrBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        ensureAudio();
-        fxObj.on = !fxObj.on;
-        updateMasterDsp();
-        renderMixerMasterPanel();
-        setLcd(`${rowInfo.tag}: ${fxObj.on ? 'ON' : 'OFF'}`);
-      });
-
-      ctrlHead.appendChild(tagEl);
-      ctrlHead.appendChild(pwrBtn);
-      unit.appendChild(ctrlHead);
-
+      const unit = document.createElement('div'); unit.className = `rack-unit${fxObj.on ? '' : ' bypassed'}`;
+      const ctrlHead = document.createElement('div'); ctrlHead.className = 'rack-ctrl-head';
+      const tagEl = document.createElement('span'); tagEl.className = 'rack-title'; tagEl.textContent = rowInfo.tag;
+      const pwrBtn = document.createElement('button'); pwrBtn.type = 'button'; pwrBtn.className = `rack-pwr-btn${fxObj.on ? ' on' : ''}`; pwrBtn.textContent = fxObj.on ? 'ON' : 'OFF';
+      pwrBtn.addEventListener('click', (e) => { e.stopPropagation(); ensureAudio(); fxObj.on = !fxObj.on; updateMasterDsp(); renderMixerMasterPanel(); setLcd(`${rowInfo.tag}: ${fxObj.on ? 'ON' : 'OFF'}`); });
+      ctrlHead.append(tagEl, pwrBtn); unit.appendChild(ctrlHead);
       rowInfo.labels.forEach((kLbl, slotIdx) => {
-        const cell = document.createElement('div');
-        cell.className = 'm-knob-cell';
-
-        const knob = document.createElement('div');
-        knob.className = 'm-knob';
+        const cell = document.createElement('div'); cell.className = 'm-knob-cell';
+        const knob = document.createElement('div'); knob.className = 'm-knob';
         const getVal = () => slotIdx === 0 ? fxObj.mix : (fxObj[rowInfo.arrayKey][slotIdx - 1] ?? 0.5);
-        const setVal = (v) => {
-          if (slotIdx === 0) fxObj.mix = v;
-          else fxObj[rowInfo.arrayKey][slotIdx - 1] = v;
-        };
-
-        const curVal = getVal();
-        knob.style.transform = `rotate(${-135 + curVal * 270}deg)`;
-
-        const lbl = document.createElement('span');
-        lbl.className = 'm-knob-lbl';
-        lbl.textContent = kLbl;
-
-        let sy = 0;
-        let sv = curVal;
-        knob.addEventListener('pointerdown', (e) => {
-          e.preventDefault();
-          ensureAudio();
-          knob.setPointerCapture(e.pointerId);
-          sy = e.clientY;
-          sv = getVal();
-        });
+        const setVal = (v) => { if (slotIdx === 0) fxObj.mix = v; else fxObj[rowInfo.arrayKey][slotIdx - 1] = v; };
+        knob.style.transform = `rotate(${-135 + getVal() * 270}deg)`;
+        const lbl = document.createElement('span'); lbl.className = 'm-knob-lbl'; lbl.textContent = kLbl;
+        let sy = 0, sv = 0;
+        knob.addEventListener('pointerdown', (e) => { e.preventDefault(); ensureAudio(); knob.setPointerCapture(e.pointerId); sy = e.clientY; sv = getVal(); });
         knob.addEventListener('pointermove', (e) => {
           if (!knob.hasPointerCapture(e.pointerId)) return;
           const nv = Math.max(0, Math.min(1, sv + (sy - e.clientY) / (e.shiftKey ? 1500 : 360)));
-          setVal(nv);
-          knob.style.transform = `rotate(${-135 + nv * 270}deg)`;
-          updateMasterDsp();
-          setLcd(`${rowInfo.tag} ${kLbl}: ${Math.round(nv * 100)}%`);
+          setVal(nv); knob.style.transform = `rotate(${-135 + nv * 270}deg)`; updateMasterDsp(); setLcd(`${rowInfo.tag} ${kLbl}: ${Math.round(nv * 100)}%`);
         });
-
-        cell.appendChild(knob);
-        cell.appendChild(lbl);
-        unit.appendChild(cell);
+        cell.append(knob, lbl); unit.appendChild(cell);
       });
-
-      const earR = document.createElement('div');
-      earR.className = 'rack-ear';
-      earR.innerHTML = '<span class="rack-screw"></span><span class="rack-screw"></span>';
-      unit.appendChild(earR);
-
       rackBox.appendChild(unit);
     });
-
     panel.appendChild(rackBox);
   }
 
   function setMixerMasterOpen(open) {
     state.mixerMasterOpen = Boolean(open);
     const btn = document.getElementById('btnMixerMaster');
-    const channelsMode = document.getElementById('mixerChannelsMode');
-    const masterPanel = document.getElementById('mixerMasterPanel');
-
-    btn.classList.toggle('active', state.mixerMasterOpen);
-    btn.setAttribute('aria-pressed', String(state.mixerMasterOpen));
-
-    channelsMode.style.display = state.mixerMasterOpen ? 'none' : 'flex';
-    masterPanel.classList.toggle('active', state.mixerMasterOpen);
-
-    if (state.mixerMasterOpen) {
-      if (state.mixerEditTarget && state.mixerEditTarget.scope === 'pad') {
-        state.mixerEditTarget = null;
-      }
-      renderMixerMasterPanel();
-    } else {
-      if (state.mixerEditTarget && state.mixerEditTarget.scope === 'group') {
-        state.mixerEditTarget = null;
-      }
-      renderMixerStrips();
-    }
-    updateSidechainVisibility();
-    syncPadKnobsRow();
-    setLcd(state.mixerMasterOpen ? 'MASTER VIEW · G1-G4 + L/R + RACK' : 'CHANNELS VIEW · 12 CH + SPECTRUM');
+    btn.classList.toggle('active', state.mixerMasterOpen); btn.setAttribute('aria-pressed', String(state.mixerMasterOpen));
+    document.getElementById('mixerChannelsMode').style.display = state.mixerMasterOpen ? 'none' : 'flex';
+    document.getElementById('mixerMasterPanel').classList.toggle('active', state.mixerMasterOpen);
+    if (state.mixerMasterOpen) { if (state.mixerEditTarget && state.mixerEditTarget.scope === 'pad') state.mixerEditTarget = null; renderMixerMasterPanel(); }
+    else { if (state.mixerEditTarget && state.mixerEditTarget.scope === 'group') state.mixerEditTarget = null; renderMixerStrips(); }
+    updateSidechainVisibility(); syncPadKnobsRow();
   }
-
-  document.getElementById('btnMixerMaster').addEventListener('click', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setMixerMasterOpen(true);
-  });
+  document.getElementById('btnMixerMaster').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); setMixerMasterOpen(true); });
 
   function setMixerOpen(open) {
     state.mixerOpen = Boolean(open);
-    const padsEl = document.getElementById('padsGrid');
-    const mixerEl = document.getElementById('mixerView');
-    const toggleBtn = document.getElementById('btnMixerToggle');
-    padsEl.classList.toggle('hidden', state.mixerOpen);
-    mixerEl.classList.toggle('active', state.mixerOpen);
-    toggleBtn.classList.toggle('active', state.mixerOpen);
+    document.getElementById('padsGrid').classList.toggle('hidden', state.mixerOpen);
+    document.getElementById('mixerView').classList.toggle('active', state.mixerOpen);
+    document.getElementById('btnMixerToggle').classList.toggle('active', state.mixerOpen);
     document.querySelector('.main-deck').classList.toggle('mixer-only', state.mixerOpen);
-    if (state.mixerOpen) {
-      state.mixerMasterOpen = true;
-      document.getElementById('mixerChannelsMode').style.display = 'none';
-      document.getElementById('mixerMasterPanel').classList.add('active');
-      renderMixerMasterPanel();
-    }
-    if (!state.mixerOpen) {
-      state.mixerEditTarget = null;
-      setMixerMasterOpen(false);
-    } else {
-      populateSidechainSelect();
-      if (state.mixerMasterOpen) {
-        renderMixerMasterPanel();
-      } else {
-        renderMixerStrips();
-      }
-    }
-    updateSidechainVisibility();
-    syncPadKnobsRow();
-    setLcd(state.mixerOpen ? 'MIXER VIEW · 12 CH + SPECTRUM' : 'PADS VIEW');
+    if (state.mixerOpen) { state.mixerMasterOpen = true; document.getElementById('mixerChannelsMode').style.display = 'none'; document.getElementById('mixerMasterPanel').classList.add('active'); populateSidechainSelect(); renderMixerMasterPanel(); }
+    else { state.mixerEditTarget = null; setMixerMasterOpen(false); }
+    updateSidechainVisibility(); syncPadKnobsRow();
+    setLcd(state.mixerOpen ? 'MASTER VIEW' : 'PADS VIEW');
   }
-
-  document.getElementById('btnMixerToggle').addEventListener('click', (e) => {
-    e.preventDefault();
-    setMixerOpen(!state.mixerOpen);
-  });
-
-
+  document.getElementById('btnMixerToggle').addEventListener('click', (e) => { e.preventDefault(); setMixerOpen(!state.mixerOpen); });
 
   const infoOverlay = document.getElementById('infoOverlay');
-  const openInfo = () => { infoOverlay.classList.add('open'); infoOverlay.setAttribute('aria-hidden','false'); };
-  const closeInfo = () => { infoOverlay.classList.remove('open'); infoOverlay.setAttribute('aria-hidden','true'); };
-  document.getElementById('btnInfo').addEventListener('click', openInfo);
-  document.getElementById('infoClose').addEventListener('click', closeInfo);
-  infoOverlay.addEventListener('click', (e) => { if (e.target === infoOverlay) closeInfo(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeInfo(); });
+  document.getElementById('btnInfo').addEventListener('click', () => { infoOverlay.classList.add('open'); infoOverlay.setAttribute('aria-hidden','false'); });
+  document.getElementById('infoClose').addEventListener('click', () => { infoOverlay.classList.remove('open'); infoOverlay.setAttribute('aria-hidden','true'); });
+  infoOverlay.addEventListener('click', (e) => { if (e.target === infoOverlay) { infoOverlay.classList.remove('open'); infoOverlay.setAttribute('aria-hidden','true'); } });
+
   const padsGrid = document.getElementById('padsGrid');
   state.pads.forEach((pad, idx) => {
-    const div = document.createElement('div');
-    div.className = 'pad';
-    div.dataset.idx = idx;
+    const div = document.createElement('div'); div.className = 'pad'; div.dataset.idx = idx;
     div.innerHTML = `<span class="pad-num">${String(idx + 1).padStart(2, '0')}</span><span class="pad-name">${pad.name}</span>`;
-
     div.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      div.setPointerCapture(e.pointerId);
+      e.preventDefault(); div.setPointerCapture(e.pointerId);
       state.selectedPad = idx;
       const panControl = document.querySelector('[data-knob="swing"]');
-      if (panControl) {
-        panControl.dataset.val = String(state.banks[state.activeBank][idx].pan);
-        setKnobVisual('swing', state.banks[state.activeBank][idx].pan);
-      }
-      syncChokeButton();
-      state.heldPad = idx;
-      div.classList.add('held');
+      if (panControl) { panControl.dataset.val = String(state.banks[state.activeBank][idx].pan); setKnobVisual('swing', state.banks[state.activeBank][idx].pan); }
+      syncChokeButton(); state.heldPad = idx; div.classList.add('held');
       document.getElementById('volCol').classList.remove('locked');
-      syncPadControls(idx);
-      triggerPad(idx, false, state.activeBank);
-      showWaveform(idx);
-
+      syncPadControls(idx); triggerPad(idx, false, state.activeBank); showWaveform(idx);
       cancelLoadTimer();
-      const startX = e.clientX;
-      const startTime = performance.now();
-      state.holdGesture = {
-        padIdx: idx,
-        bankIdx: state.activeBank,
-        startX,
-        startTime,
-        ready3s: false,
-        decided: false
-      };
+      const startX = e.clientX, startTime = performance.now();
+      state.holdGesture = { padIdx: idx, bankIdx: state.activeBank, startX, startTime, ready3s: false, decided: false };
       const fill = document.getElementById('lcdLoadFill');
       const tick = (now) => {
         if (state.heldPad !== idx || !state.holdGesture) return;
-        const pct = Math.min(100, ((now - startTime) / 3000) * 100);
-        fill.style.width = `${pct}%`;
-        if (pct >= 100 && !state.holdGesture.ready3s) {
-          state.holdGesture.ready3s = true;
-          setLcd(`PAD ${String(idx + 1).padStart(2, '0')}: SWIPE L=MUTE / R=SOLO`, idx, state.holdGesture.bankIdx);
-        }
+        const pct = Math.min(100, ((now - startTime) / 3000) * 100); fill.style.width = `${pct}%`;
+        if (pct >= 100 && !state.holdGesture.ready3s) { state.holdGesture.ready3s = true; setLcd(`PAD ${String(idx + 1).padStart(2, '0')}: SWIPE L=MUTE / R=SOLO`, idx, state.holdGesture.bankIdx); }
         state.loadRaf = requestAnimationFrame(tick);
       };
       state.loadRaf = requestAnimationFrame(tick);
     });
-
     div.addEventListener('pointermove', (e) => {
       if (!div.hasPointerCapture(e.pointerId) || !state.holdGesture || state.holdGesture.padIdx !== idx) return;
-      const g = state.holdGesture;
-      const elapsed = performance.now() - g.startTime;
-      const dx = e.clientX - g.startX;
-      if ((elapsed >= 3000 || g.ready3s) && !g.decided && Math.abs(dx) >= 22) {
-        g.decided = true;
-        const targetPad = state.banks[g.bankIdx][idx];
-        if (dx < 0) {
-          targetPad.muted = !targetPad.muted;
-          if (targetPad.muted && targetPad.activeVoice) {
-            try { targetPad.activeVoice.src.stop(); } catch (_) {}
-            targetPad.activeVoice = null;
-          }
-          renderBankPadsUI();
-          setLcd(`PAD ${String(idx + 1).padStart(2, '0')} MUTE: ${targetPad.muted ? 'ON' : 'OFF'}`, idx, g.bankIdx);
-        } else {
-          targetPad.solo = !targetPad.solo;
-          renderBankPadsUI();
-          setLcd(`PAD ${String(idx + 1).padStart(2, '0')} SOLO: ${targetPad.solo ? 'ON' : 'OFF'}`, idx, g.bankIdx);
-        }
+      const g = state.holdGesture, dx = e.clientX - g.startX;
+      if ((performance.now() - g.startTime >= 3000 || g.ready3s) && !g.decided && Math.abs(dx) >= 22) {
+        g.decided = true; const targetPad = state.banks[g.bankIdx][idx];
+        if (dx < 0) { targetPad.muted = !targetPad.muted; if (targetPad.muted && targetPad.activeVoice) { try { targetPad.activeVoice.src.stop(); } catch (_) {} targetPad.activeVoice = null; } renderBankPadsUI(); setLcd(`PAD ${String(idx + 1).padStart(2, '0')} MUTE: ${targetPad.muted ? 'ON' : 'OFF'}`, idx, g.bankIdx); }
+        else { targetPad.solo = !targetPad.solo; renderBankPadsUI(); setLcd(`PAD ${String(idx + 1).padStart(2, '0')} SOLO: ${targetPad.solo ? 'ON' : 'OFF'}`, idx, g.bankIdx); }
       }
     });
-
-    const release = () => {
-      if (state.heldPad === idx) {
-        state.heldPad = null;
-        document.getElementById('volCol').classList.add('locked');
-      }
-      div.classList.remove('held');
-      cancelLoadTimer();
-    };
-
-    div.addEventListener('pointerup', release);
-    div.addEventListener('pointercancel', release);
-    div.addEventListener('lostpointercapture', release);
+    const release = () => { if (state.heldPad === idx) { state.heldPad = null; document.getElementById('volCol').classList.add('locked'); } div.classList.remove('held'); cancelLoadTimer(); };
+    div.addEventListener('pointerup', release); div.addEventListener('pointercancel', release); div.addEventListener('lostpointercapture', release);
     padsGrid.appendChild(div);
   });
 
-  function cancelLoadTimer() {
-    if (state.loadRaf) cancelAnimationFrame(state.loadRaf);
-    state.loadRaf = null;
-    state.holdGesture = null;
-    document.getElementById('lcdLoadFill').style.width = '0%';
-  }
-
-  function setKnobVisual(name, val) {
-    const el = document.querySelector(`.knob[data-knob="${name}"]`);
-    if (!el) return;
-    el.dataset.val = val;
-    const deg = -135 + val * 270;
-    el.style.transform = `rotate(${deg}deg)`;
-  }
+  function cancelLoadTimer() { if (state.loadRaf) cancelAnimationFrame(state.loadRaf); state.loadRaf = null; state.holdGesture = null; document.getElementById('lcdLoadFill').style.width = '0%'; }
+  function setKnobVisual(name, val) { const el = document.querySelector(`.knob[data-knob="${name}"]`); if (!el) return; el.dataset.val = val; el.style.transform = `rotate(${-135 + val * 270}deg)`; }
 
   document.querySelectorAll('.knob').forEach((knob) => {
     setKnobVisual(knob.dataset.knob, parseFloat(knob.dataset.val));
-    let startY = 0;
-    let startVal = 0;
-
+    let startY = 0, startVal = 0;
     knob.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      knob.setPointerCapture(e.pointerId);
-      startY = e.clientY;
-      if (knob.dataset.knob === 'swing') {
-        const panPad = state.banks[state.activeBank][state.heldPad ?? state.selectedPad];
-        startVal = panPad ? panPad.pan : 0.5;
-        knob.dataset.val = String(startVal);
-      } else {
-        startVal = parseFloat(knob.dataset.val);
-      }
+      e.preventDefault(); knob.setPointerCapture(e.pointerId); startY = e.clientY;
+      startVal = knob.dataset.knob === 'swing' ? (state.banks[state.activeBank][state.heldPad ?? state.selectedPad]?.pan ?? 0.5) : parseFloat(knob.dataset.val);
     });
-
     knob.addEventListener('pointermove', (e) => {
       if (!knob.hasPointerCapture(e.pointerId)) return;
-      const precision = e.shiftKey ? 1800 : 420;
-      const delta = (startY - e.clientY) / precision;
-      const val = Math.max(0, Math.min(1, startVal + delta));
-      setKnobVisual(knob.dataset.knob, val);
-      handleKnobChange(knob.dataset.knob, val);
+      const val = Math.max(0, Math.min(1, startVal + (startY - e.clientY) / (e.shiftKey ? 1800 : 420)));
+      setKnobVisual(knob.dataset.knob, val); handleKnobChange(knob.dataset.knob, val);
     });
   });
 
   function handleKnobChange(name, val) {
-    const p = state.pads[state.selectedPad];
-    const fx = state.fx[state.activeFxFocus] || state.fx.eq;
-
+    const p = state.pads[state.selectedPad], fx = state.fx[state.activeFxFocus] || state.fx.eq;
     if (name === 'fx1') { fx.p1 = val; updateMasterDsp(); setLcd(`${fx.labels[0]}: ${Math.round(val * 100)}%`); }
     if (name === 'fx2') { fx.p2 = val; updateMasterDsp(); setLcd(`${fx.labels[1]}: ${Math.round(val * 100)}%`); }
     if (name === 'fx3') { fx.p3 = val; updateMasterDsp(); setLcd(`${fx.labels[2]}: ${Math.round(val * 100)}%`); }
-    if (name === 'mfilter') {
-      ensureAudio();
-      state.masterFilter = val;
-      updateMasterDsp();
-      setLcd(`MASTER FLT: ${Math.round(120 * Math.pow(160, val))} HZ`);
-    }
+    if (name === 'mfilter') { ensureAudio(); state.masterFilter = val; updateMasterDsp(); setLcd(`MASTER FLT: ${Math.round(120 * Math.pow(160, val))} HZ`); }
     if (name === 'rev') { state.revSend = val; updateMasterDsp(); setLcd(`REVERB: ${Math.round(val * 100)}%`); }
     if (name === 'master') { state.masterVol = val; updateMasterDsp(); setLcd(`MASTER: ${Math.round(val * 100)}%`); }
     if (name === 'swing') {
-      const padIdx = state.heldPad ?? state.selectedPad;
-      const bankIdx = state.activeBank;
-      const panPad = state.banks[bankIdx] && state.banks[bankIdx][padIdx];
-      if (panPad) {
-        panPad.pan = val;
-        const panValue = (val - 0.5) * 2;
-        if (panPad.activeVoice && panPad.activeVoice.panNode && ctx) {
-          panPad.activeVoice.panNode.pan.setTargetAtTime(panValue, ctx.currentTime, 0.012);
-        }
-        const side = val < 0.48 ? 'LEFT' : val > 0.52 ? 'RIGHT' : 'CENTER';
-        setLcd(`B${bankIdx + 1} P${String(padIdx + 1).padStart(2, '0')} PAN ${side} ${Math.round(Math.abs(panValue) * 100)}%`, padIdx, bankIdx);
-      }
+      const padIdx = state.heldPad ?? state.selectedPad, panPad = (state.banks[state.activeBank] || [])[padIdx];
+      if (panPad) { panPad.pan = val; if (panPad.activeVoice && panPad.activeVoice.panNode && ctx) panPad.activeVoice.panNode.pan.setTargetAtTime((val - 0.5) * 2, ctx.currentTime, 0.012); }
+      return;
     }
-
     const target = getActiveEffectTarget();
     if (target && target.type === 'clip') {
       const cp = target.item.clipParams;
-      const tag = `${target.label} CLP`;
-      if (name === 'pitch') { cp.ceiling = val; setLcd(`${tag} CEIL: ${Math.round(val * 100)}%`); }
-      if (name === 'filter') { cp.drive = val; setLcd(`${tag} DRIVE: ${Math.round(val * 100)}%`); }
-      if (name === 'decay') { cp.soft = val; setLcd(`${tag} SOFT: ${Math.round(val * 100)}%`); }
-      if (name === 'sustain') { cp.mix = val; setLcd(`${tag} MIX: ${Math.round(val * 100)}%`); }
-      if (name === 'delay') { cp.out = val; setLcd(`${tag} OUT: ${Math.round(val * 100)}%`); }
-      if (target.scope === 'group') updateMasterDsp();
-      return;
+      if (name === 'pitch') cp.ceiling = val; if (name === 'filter') cp.drive = val; if (name === 'decay') cp.soft = val; if (name === 'sustain') cp.mix = val; if (name === 'delay') cp.out = val;
+      if (target.scope === 'group') updateMasterDsp(); return;
     }
-
     if (target && target.type === 'comp') {
       const cmp = target.item.compParams;
-      const tag = `${target.label} CMP`;
-      if (name === 'pitch') { cmp.thresh = val; setLcd(`${tag} THRES: ${Math.round(-42 + val * 36)}dB`); }
-      if (name === 'filter') { cmp.ratio = val; setLcd(`${tag} RATIO: ${(1.5 + val * 15).toFixed(1)}:1`); }
-      if (name === 'decay') { cmp.attack = val; setLcd(`${tag} ATK: ${Math.round(3 + val * 80)}ms`); }
-      if (name === 'sustain') { cmp.release = val; setLcd(`${tag} REL: ${Math.round(40 + val * 450)}ms`); }
-      if (name === 'delay') { cmp.makeup = val; setLcd(`${tag} MAKEUP: ${Math.round(val * 100)}%`); }
-      if (target.scope === 'group') updateMasterDsp();
-      return;
+      if (name === 'pitch') cmp.thresh = val; if (name === 'filter') cmp.ratio = val; if (name === 'decay') cmp.attack = val; if (name === 'sustain') cmp.release = val; if (name === 'delay') cmp.makeup = val;
+      if (target.scope === 'group') updateMasterDsp(); return;
     }
-
-    if (name === 'pitch') {
-      p.pitch = val;
-      const st = (val - 0.5) * 24;
-      if (p.activeVoice && ctx) p.activeVoice.src.playbackRate.setTargetAtTime(Math.pow(2, st / 12), ctx.currentTime, 0.012);
-      setLcd(`PITCH: ${st > 0 ? '+' : ''}${st.toFixed(2)} ST`);
-    }
-    if (name === 'filter') {
-      p.filter = val;
-      if (p.activeVoice && ctx) p.activeVoice.filter.frequency.value = 120 * Math.pow(160, val);
-      setLcd(`FILTER: ${Math.round(120 * Math.pow(160, val))} HZ`);
-    }
-    if (name === 'decay') {
-      p.decay = val;
-      setLcd(`DECAY: ${Math.round(val * 100)}%`);
-    }
-    if (name === 'sustain') {
-      p.sustain = val;
-      setLcd(`SUSTAIN: ${Math.round(val * 100)}%`);
-    }
-    if (name === 'delay') {
-      ensureAudio();
-      p.delay = val;
-      setLcd(`B${state.activeBank + 1} P${state.selectedPad + 1} DELAY: ${Math.round(val * 100)}%`);
-    }
-    if (name === 'start') {
-      ensureAudio();
-      p.start = Math.min(val, p.end - 0.02);
-      setKnobVisual('start', p.start);
-      showWaveform(state.selectedPad);
-    }
-    if (name === 'end') {
-      ensureAudio();
-      p.end = Math.max(val, p.start + 0.02);
-      setKnobVisual('end', p.end);
-      showWaveform(state.selectedPad);
-    }
+    if (name === 'pitch') { p.pitch = val; const st = (val - 0.5) * 24; if (p.activeVoice && ctx) p.activeVoice.src.playbackRate.setTargetAtTime(Math.pow(2, st / 12), ctx.currentTime, 0.012); setLcd(`PITCH: ${st > 0 ? '+' : ''}${st.toFixed(2)} ST`); }
+    if (name === 'filter') { p.filter = val; if (p.activeVoice && ctx) p.activeVoice.filter.frequency.value = 120 * Math.pow(160, val); setLcd(`FILTER: ${Math.round(120 * Math.pow(160, val))} HZ`); }
+    if (name === 'decay') { p.decay = val; setLcd(`DECAY: ${Math.round(val * 100)}%`); }
+    if (name === 'sustain') { p.sustain = val; setLcd(`SUSTAIN: ${Math.round(val * 100)}%`); }
+    if (name === 'delay') { ensureAudio(); p.delay = val; setLcd(`B${state.activeBank + 1} P${state.selectedPad + 1} DELAY: ${Math.round(val * 100)}%`); }
+    if (name === 'start') { ensureAudio(); p.start = Math.min(val, p.end - 0.02); setKnobVisual('start', p.start); showWaveform(state.selectedPad); }
+    if (name === 'end') { ensureAudio(); p.end = Math.max(val, p.start + 0.02); setKnobVisual('end', p.end); showWaveform(state.selectedPad); }
   }
 
   document.querySelectorAll('.fx-btn[data-fx]').forEach((btn) => {
     const key = btn.dataset.fx;
-    const mode = btn.dataset.mode;
-
     btn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      ensureAudio();
-      syncFxKnobs(key);
-
-      if (mode === 'latch') {
-        state.fx[key].active = !state.fx[key].active;
-        btn.classList.toggle('active', state.fx[key].active);
-        updateMasterDsp();
-        setLcd(`${key.toUpperCase()} ${state.fx[key].active ? 'ON' : 'OFF'}`);
-      } else {
-        if (state.fx[key].active) return;
-        btn.setPointerCapture(e.pointerId);
-        state.fx[key].active = true;
-        btn.classList.add('active');
-        if (key === 'stutter') {
-          stutterAdjustMode = false;
-          stutterPointerX = e.clientX;
-          startStutter();
-          stutterAdjustTimer = setTimeout(() => {
-            if (!state.fx.stutter.active) return;
-            stutterAdjustMode = true;
-            setLcd(`LOOP SIZE ${STUTTER_LOOP_BEATS[stutterLoopIndex]} BEAT - SWIPE`);
-          }, 5000);
-        }
-        if (key === 'vinyl') {
-          updateMasterDsp();
-          applyMasterVinylBrake(true);
-        }
-        setLcd(`${key.toUpperCase()} STOP ACTIVE`);
-      }
+      e.preventDefault(); ensureAudio(); syncFxKnobs(key);
+      if (state.fx[key].active) return;
+      btn.setPointerCapture(e.pointerId); state.fx[key].active = true; btn.classList.add('active');
+      if (key === 'stutter') { stutterAdjustMode = false; startStutter(); stutterAdjustTimer = setTimeout(() => { if (state.fx.stutter.active) { stutterAdjustMode = true; setLcd(`LOOP SIZE ${STUTTER_LOOP_BEATS[stutterLoopIndex]} BEAT - SWIPE`); } }, 5000); }
+      if (key === 'vinyl') { updateMasterDsp(); applyMasterVinylBrake(true); }
     });
-
     if (key === 'stutter') {
       btn.addEventListener('pointermove', (e) => {
         if (!state.fx.stutter.active || !stutterAdjustMode) return;
         const rect = btn.getBoundingClientRect();
-        const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
-        const idx = Math.max(0, Math.min(STUTTER_LOOP_BEATS.length - 1, Math.round(x * (STUTTER_LOOP_BEATS.length - 1))));
+        const idx = Math.max(0, Math.min(STUTTER_LOOP_BEATS.length - 1, Math.round(Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width))) * (STUTTER_LOOP_BEATS.length - 1))));
         if (idx !== stutterLoopIndex) updateStutterLoop(idx, true);
       });
     }
-
-    if (mode === 'momentary') {
-      const off = () => {
-        if (!state.fx[key].active) return;
-        state.fx[key].active = false;
-        btn.classList.remove('active');
-        if (key === 'stutter') stopStutter();
-        if (key === 'vinyl') {
-          updateMasterDsp();
-          applyMasterVinylBrake(false);
-        }
-        setLcd(`${key.toUpperCase()} MASTER OFF`);
-      };
-      btn.addEventListener('pointerup', off);
-      btn.addEventListener('pointercancel', off);
-      btn.addEventListener('lostpointercapture', off);
-      window.addEventListener('blur', off);
-      document.addEventListener('visibilitychange', () => { if (document.hidden) off(); });
-    }
+    const off = () => { if (!state.fx[key].active) return; state.fx[key].active = false; btn.classList.remove('active'); if (key === 'stutter') stopStutter(); if (key === 'vinyl') { updateMasterDsp(); applyMasterVinylBrake(false); } };
+    btn.addEventListener('pointerup', off); btn.addEventListener('pointercancel', off); btn.addEventListener('lostpointercapture', off);
+    window.addEventListener('blur', off);
   });
 
-  const exportOverlay = document.getElementById('exportOverlay');
-  document.getElementById('btnExport').addEventListener('click', () => {
-    saveActiveScene();
-    document.querySelectorAll('.export-scene-check').forEach(check => {
-      const idx = Number(check.value);
-      check.checked = state.scenes[idx].events.length > 0 || (state.scenes.every(scene => !scene.events.length) && idx === state.activeScene);
-    });
-    exportOverlay.classList.add('open');
-    exportOverlay.setAttribute('aria-hidden', 'false');
-    document.getElementById('exportProgress').textContent = 'SELEZIONA LOOP E SCENE';
-  });
-  function closeExport() {
-    exportOverlay.classList.remove('open');
-    exportOverlay.setAttribute('aria-hidden', 'true');
-  }
-  document.getElementById('exportClose').addEventListener('click', closeExport);
-  exportOverlay.addEventListener('click', e => { if (e.target === exportOverlay) closeExport(); });
-
-  function loadMp3Encoder() {
-    if (window.lamejs) return Promise.resolve();
-    if (window.__lameLoading) return window.__lameLoading;
-    window.__lameLoading = new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js';
-      script.onload = () => window.lamejs ? resolve() : reject(new Error('Encoder MP3 non disponibile'));
-      script.onerror = () => reject(new Error('Connessione necessaria per caricare l’encoder MP3'));
-      document.head.appendChild(script);
-    });
-    return window.__lameLoading;
-  }
-
-  async function renderSceneForExport(scene, bars, encoder, mp3Chunks, sceneNumber) {
-    const sampleRate = 44100;
-    const bpm = state.bpm;
-    const secondsPerBar = 240 / bpm;
-    const duration = bars * secondsPerBar;
-    const frameCount = Math.ceil(duration * sampleRate);
-    const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-    if (!OfflineCtx) throw new Error('Offline audio non supportato da questo browser');
-    const offline = new OfflineCtx(2, frameCount, sampleRate);
-
-    const offEqLow = offline.createBiquadFilter();
-    offEqLow.type = 'lowshelf';
-    offEqLow.frequency.value = 180;
-    offEqLow.gain.value = state.fx.eq.active ? (state.fx.eq.p1 - 0.5) * 24 : 0;
-
-    const offEqMid = offline.createBiquadFilter();
-    offEqMid.type = 'peaking';
-    offEqMid.frequency.value = 1100;
-    offEqMid.Q.value = 1.0;
-    offEqMid.gain.value = state.fx.eq.active ? (state.fx.eq.p2 - 0.5) * 24 : 0;
-
-    const offEqHigh = offline.createBiquadFilter();
-    offEqHigh.type = 'highshelf';
-    offEqHigh.frequency.value = 5500;
-    offEqHigh.gain.value = state.fx.eq.active ? (state.fx.eq.p3 - 0.5) * 24 : 0;
-
-    const offGroupBuses = buildGroupBusList(offline, offEqLow);
-    applyGroupBusParamsToList(offGroupBuses);
-
-    const offBusSum = offline.createGain();
-    offBusSum.gain.value = 1.0;
-
-    const offPadDelay = offline.createDelay(2.0);
-    offPadDelay.delayTime.value = (60 / bpm) * 0.75;
-    const offPadDelayFb = offline.createGain();
-    offPadDelayFb.gain.value = 0.35;
-    offPadDelay.connect(offPadDelayFb);
-    offPadDelayFb.connect(offPadDelay);
-
-    const offFilter = offline.createBiquadFilter();
-    offFilter.type = 'lowpass';
-    offFilter.Q.value = 1.1;
-    offFilter.frequency.value = 120 * Math.pow(160, state.masterFilter);
-
-    const offConv = offline.createConvolver();
-    offConv.buffer = createImpulseResponse(offline, 1.6, 2.5);
-    const offRev = offline.createGain();
-    offRev.gain.value = state.revSend;
-
-    const offRackIn = offline.createGain();
-    const offMEqDry = offline.createGain();
-    const offMEqWet = offline.createGain();
-    const offMEq1 = offline.createBiquadFilter(); offMEq1.type = 'lowshelf'; offMEq1.frequency.value = 60;
-    const offMEq2 = offline.createBiquadFilter(); offMEq2.type = 'peaking'; offMEq2.frequency.value = 280; offMEq2.Q.value = 1.0;
-    const offMEq3 = offline.createBiquadFilter(); offMEq3.type = 'peaking'; offMEq3.frequency.value = 1800; offMEq3.Q.value = 1.0;
-    const offMEq4 = offline.createBiquadFilter(); offMEq4.type = 'highshelf'; offMEq4.frequency.value = 8000;
-    const offEqSum = offline.createGain();
-    offRackIn.connect(offMEqDry);
-    offRackIn.connect(offMEq1); offMEq1.connect(offMEq2); offMEq2.connect(offMEq3); offMEq3.connect(offMEq4); offMEq4.connect(offMEqWet);
-    offMEqDry.connect(offEqSum); offMEqWet.connect(offEqSum);
-
-    const offMCompDry = offline.createGain();
-    const offMCompWet = offline.createGain();
-    const offMComp = offline.createDynamicsCompressor();
-    const offCompSum = offline.createGain();
-    offEqSum.connect(offMCompDry);
-    offEqSum.connect(offMComp); offMComp.connect(offMCompWet);
-    offMCompDry.connect(offCompSum); offMCompWet.connect(offCompSum);
-
-    const offMLimShaper = offline.createWaveShaper();
-    offMLimShaper.oversample = '4x';
-    const offMLimDry = offline.createGain();
-    const offMLimWet = offline.createGain();
-    const offLimSum = offline.createGain();
-    offCompSum.connect(offMLimDry);
-    offCompSum.connect(offMLimShaper); offMLimShaper.connect(offMLimWet);
-    offMLimDry.connect(offLimSum); offMLimWet.connect(offLimSum);
-
-    applyMasterRackNodes({
-      eq1: offMEq1, eq2: offMEq2, eq3: offMEq3, eq4: offMEq4,
-      eqDry: offMEqDry, eqWet: offMEqWet,
-      comp: offMComp, compDry: offMCompDry, compWet: offMCompWet,
-      limShaper: offMLimShaper, limDry: offMLimDry, limWet: offMLimWet
-    }, 0);
-
-    const out = offline.createGain();
-    out.gain.value = state.masterVol;
-
-    offEqLow.connect(offEqMid);
-    offEqMid.connect(offEqHigh);
-    offEqHigh.connect(offBusSum);
-
-    offBusSum.connect(offFilter);
-    offBusSum.connect(offConv);
-    offConv.connect(offRev);
-    offRev.connect(offFilter);
-    offPadDelay.connect(offFilter);
-    offFilter.connect(offRackIn);
-
-    offLimSum.connect(out);
-    out.connect(offline.destination);
-
-    const recordedBars = Math.max(1, scene.bars || bars);
-    const recordedBeats = recordedBars * 4;
-    const maxBeats = bars * 4;
-    const sourceEvents = scene.events || [];
-
-    sourceEvents.forEach(ev => {
-      const bankIdx = ev.bankIdx ?? 0;
-      const bank = state.banks[bankIdx] || state.pads;
-      const pad = bank[ev.padIdx];
-      if (!pad || !pad.buffer || !isPadAudible(pad)) return;
-      const repeats = Math.max(1, Math.ceil(maxBeats / recordedBeats));
-      for (let rep = 0; rep < repeats; rep++) {
-        const beat = getSwungBeatOffset(ev.beatOffset, state.swing) + rep * recordedBeats;
-        if (beat >= maxBeats) continue;
-        const at = beat * 60 / bpm;
-        const source = offline.createBufferSource();
-        source.buffer = pad.buffer;
-        source.playbackRate.value = Math.pow(2, ((pad.pitch - .5) * 24) / 12);
-
-        const filter = offline.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.value = 120 * Math.pow(160, pad.filter);
-
-        const gain = offline.createGain();
-        const decTime = 0.05 + pad.decay * 1.4;
-        const gainLevel = getPadEffectiveGain(pad, bankIdx, ev.padIdx);
-        gain.gain.setValueAtTime(gainLevel, at);
-        gain.gain.setTargetAtTime(Math.max(0.001, gainLevel * pad.sustain), at + 0.01, decTime * 0.35);
-
-        source.connect(filter);
-        filter.connect(gain);
-
-        const grpIdx = getGroupIndexForPad(ev.padIdx);
-        const destGrp = offGroupBuses[grpIdx] ? offGroupBuses[grpIdx].input : offEqLow;
-        buildPerPadVoiceChain(offline, pad, ev.padIdx, gain, destGrp, offPadDelay, at);
-
-        const start = Math.min(pad.start, pad.end) * source.buffer.duration;
-        const length = Math.max(.01, (Math.max(pad.start, pad.end) - Math.min(pad.start, pad.end)) * source.buffer.duration);
-        source.start(at, start, length);
-      }
-    });
-
-    document.getElementById('exportProgress').textContent = `RENDER SCENA ${'ABCD'[sceneNumber]}...`;
-    const rendered = await offline.startRendering();
-    const left = rendered.getChannelData(0);
-    const right = rendered.getChannelData(1);
-    const blockSize = 1152;
-    const left16 = new Int16Array(blockSize);
-    const right16 = new Int16Array(blockSize);
-    for (let i = 0; i < left.length; i += blockSize) {
-      const n = Math.min(blockSize, left.length - i);
-      for (let j = 0; j < n; j++) {
-        left16[j] = Math.max(-32768, Math.min(32767, left[i+j] * 32767));
-        right16[j] = Math.max(-32768, Math.min(32767, right[i+j] * 32767));
-      }
-      const encoded = encoder.encodeBuffer(left16.subarray(0,n), right16.subarray(0,n));
-      if (encoded.length) mp3Chunks.push(new Int8Array(encoded));
-    }
-  }
-
-  document.getElementById('exportGo').addEventListener('click', async () => {
-    const selected = [...document.querySelectorAll('.export-scene-check:checked')].map(el => Number(el.value));
-    const bars = Number(document.getElementById('exportBars').value);
-    const progress = document.getElementById('exportProgress');
-    const go = document.getElementById('exportGo');
-    if (!selected.length) { progress.textContent = 'SELEZIONA ALMENO UNA SCENA'; return; }
-    saveActiveScene();
-    go.disabled = true;
-    try {
-      await loadMp3Encoder();
-      const encoder = new window.lamejs.Mp3Encoder(2, 44100, 192);
-      const chunks = [];
-      for (const idx of selected) {
-        const scene = state.scenes[idx];
-        if (!scene.events.length) continue;
-        await renderSceneForExport(scene, bars, encoder, chunks, idx);
-      }
-      if (!chunks.length) throw new Error('Le scene selezionate non contengono registrazioni');
-      const tail = encoder.flush();
-      if (tail.length) chunks.push(new Int8Array(tail));
-      const blob = new Blob(chunks, { type: 'audio/mpeg' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `ZEDJAY-ZJ1-${selected.map(i => 'ABCD'[i]).join('')}-${bars}B.mp3`;
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
-      progress.textContent = `MP3 PRONTO · ${(blob.size / 1048576).toFixed(2)} MB`;
-      setLcd('MP3 EXPORT COMPLETE');
-    } catch (err) {
-      progress.textContent = err.message || 'ERRORE EXPORT';
-      setLcd('EXPORT ERROR');
-    } finally { go.disabled = false; }
-  });
-
-  function updateFaderVisual(type, norm) {
-    const thumb = document.getElementById(type === 'vol' ? 'volThumb' : 'bpmThumb');
-    thumb.style.bottom = `${Math.max(8, Math.min(92, norm * 100))}%`;
-  }
-
+  function updateFaderVisual(type, norm) { document.getElementById(type === 'vol' ? 'volThumb' : 'bpmThumb').style.bottom = `${Math.max(8, Math.min(92, norm * 100))}%`; }
   function bindFader(trackId, onMove) {
     const track = document.getElementById(trackId);
-    const calc = (clientY) => {
-      const rect = track.getBoundingClientRect();
-      return Math.max(0, Math.min(1, 1 - (clientY - rect.top) / rect.height));
-    };
-
-    track.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      track.setPointerCapture(e.pointerId);
-      onMove(calc(e.clientY));
-    });
-
-    track.addEventListener('pointermove', (e) => {
-      if (!track.hasPointerCapture(e.pointerId)) return;
-      onMove(calc(e.clientY));
-    });
+    const calc = (clientY) => Math.max(0, Math.min(1, 1 - (clientY - track.getBoundingClientRect().top) / track.getBoundingClientRect().height));
+    track.addEventListener('pointerdown', (e) => { e.preventDefault(); track.setPointerCapture(e.pointerId); onMove(calc(e.clientY)); });
+    track.addEventListener('pointermove', (e) => { if (!track.hasPointerCapture(e.pointerId)) return; onMove(calc(e.clientY)); });
   }
-
   bindFader('volTrack', (norm) => {
-    if (state.heldPad === null) {
-      setLcd('HOLD PAD TO SET VOL');
-      return;
-    }
-    const p = state.pads[state.heldPad];
-    p.vol = norm;
-    updateFaderVisual('vol', norm);
+    if (state.heldPad === null) { setLcd('HOLD PAD TO SET VOL'); return; }
+    const p = state.pads[state.heldPad]; p.vol = norm; updateFaderVisual('vol', norm);
     document.getElementById('volVal').textContent = `${Math.round(norm * 100)}%`;
-    if (p.activeVoice && ctx) {
-      p.activeVoice.vca.gain.setTargetAtTime(getPadEffectiveGain(p, state.activeBank, state.heldPad), ctx.currentTime, 0.01);
-    }
+    if (p.activeVoice && ctx) p.activeVoice.vca.gain.setTargetAtTime(getPadEffectiveGain(p, state.activeBank, state.heldPad), ctx.currentTime, 0.01);
     renderMixerStrips();
-    setLcd(`B${state.activeBank + 1} P${String(state.heldPad + 1).padStart(2, '0')} VOL: ${Math.round(norm * 100)}%`, state.heldPad);
   });
+  bindFader('bpmTrack', (norm) => { state.bpm = Math.round(60 + norm * 120); updateFaderVisual('bpm', norm); document.getElementById('bpmVal').textContent = state.bpm; updateMasterDsp(); setLcd(`TEMPO: ${state.bpm} BPM`); });
 
-  bindFader('bpmTrack', (norm) => {
-    state.bpm = Math.round(60 + norm * 120);
-    updateFaderVisual('bpm', norm);
-    document.getElementById('bpmVal').textContent = state.bpm;
-    updateMasterDsp();
-    setLcd(`TEMPO: ${state.bpm} BPM`);
-  });
-
-  const fullscreenButton = document.getElementById('btnFullscreen');
-  const samplerRoot = document.querySelector('.sampler');
-  function isSamplerFullscreen() {
-    return document.fullscreenElement === samplerRoot || samplerRoot.classList.contains('is-fullscreen');
-  }
-  function updateFullscreenButton() {
-    const active = isSamplerFullscreen();
-    fullscreenButton.setAttribute('aria-pressed', String(active));
-    fullscreenButton.setAttribute('aria-label', active ? 'Esci da schermo intero' : 'Attiva schermo intero');
-    fullscreenButton.title = active ? 'Esci da schermo intero' : 'Schermo intero';
-    fullscreenButton.textContent = active ? '×' : '⛶';
-    fullscreenButton.classList.toggle('off', !active);
-  }
-  function setSamplerFullscreenState(active) {
-    samplerRoot.classList.toggle('is-fullscreen', Boolean(active));
-    document.body.classList.toggle('sampler-fullscreen-fallback', Boolean(active));
-    updateFullscreenButton();
-    requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-  }
-  fullscreenButton.addEventListener('click', async (event) => {
-    event.preventDefault();
-    try {
-      if (isSamplerFullscreen()) {
-        if (document.fullscreenElement === samplerRoot && document.exitFullscreen) {
-          await document.exitFullscreen();
-        }
-        setSamplerFullscreenState(false);
-      } else if (samplerRoot.requestFullscreen) {
-        try {
-          await samplerRoot.requestFullscreen();
-          updateFullscreenButton();
-        } catch (_) {
-          setSamplerFullscreenState(true);
-        }
-      } else {
-        setSamplerFullscreenState(true);
-      }
-    } catch (_) {
-      setSamplerFullscreenState(!isSamplerFullscreen());
-    }
-  });
-  document.addEventListener('fullscreenchange', () => {
-    if (!document.fullscreenElement) {
-      samplerRoot.classList.remove('is-fullscreen');
-      document.body.classList.remove('sampler-fullscreen-fallback');
-    }
-    updateFullscreenButton();
-    requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-  });
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && samplerRoot.classList.contains('is-fullscreen')) {
-      setSamplerFullscreenState(false);
-    }
-  });
+  const fullscreenButton = document.getElementById('btnFullscreen'), samplerRoot = document.querySelector('.sampler');
+  const isSamplerFullscreen = () => document.fullscreenElement === samplerRoot || samplerRoot.classList.contains('is-fullscreen');
+  const updateFullscreenButton = () => { const a = isSamplerFullscreen(); fullscreenButton.setAttribute('aria-pressed', String(a)); fullscreenButton.textContent = a ? '×' : '⛶'; fullscreenButton.classList.toggle('off', !a); };
+  const setSamplerFullscreenState = (a) => { samplerRoot.classList.toggle('is-fullscreen', Boolean(a)); document.body.classList.toggle('sampler-fullscreen-fallback', Boolean(a)); updateFullscreenButton(); requestAnimationFrame(() => window.dispatchEvent(new Event('resize'))); };
+  fullscreenButton.addEventListener('click', async (e) => { e.preventDefault(); if (isSamplerFullscreen()) { if (document.fullscreenElement === samplerRoot && document.exitFullscreen) await document.exitFullscreen().catch(()=>{}); setSamplerFullscreenState(false); } else setSamplerFullscreenState(true); });
   setSamplerFullscreenState(true);
 
   syncFxKnobs('eq');
   setKnobVisual('swing', state.pads[state.selectedPad]?.pan ?? 0.5);
-  selectBank(0);
-  loadScene(0);
-  populateSidechainSelect();
-  updateSidechainVisibility();
-  syncQuantButton();
-  syncChokeButton();
+  selectBank(0); loadScene(0); populateSidechainSelect(); updateSidechainVisibility(); syncQuantButton(); syncChokeButton();
   window.addEventListener('resize', () => showWaveform(state.selectedPad));
   updateFaderVisual('bpm', (state.bpm - 60) / 120);
 })();
